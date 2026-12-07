@@ -1,0 +1,79 @@
+name: Publish APT Repository
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  apt-repo:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            libgtk-3-dev libcairo2-dev libgdk-pixbuf2.0-dev \
+            pkg-config libdbus-1-dev dpkg-dev gnupg
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Build release
+        run: cargo build --release
+
+      - name: Build .deb
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          if [ -z "$VERSION" ] || [ "$VERSION" = "$GITHUB_REF_NAME" ]; then VERSION="0.2.0"; fi
+          mkdir -p pkg/deb/DEBIAN pkg/deb/usr/bin pkg/deb/usr/share/applications
+          mkdir -p pkg/deb/usr/share/icons/hicolor/256x256/apps pkg/deb/usr/share/doc/pingushot
+          cp target/release/pingushot pkg/deb/usr/bin/
+          cp pingushot.desktop pkg/deb/usr/share/applications/
+          cp assets/icon.png pkg/deb/usr/share/icons/hicolor/256x256/apps/pingushot.png
+          cp README.md pkg/deb/usr/share/doc/pingushot/
+          cat > pkg/deb/DEBIAN/control <<EOF
+          Package: pingushot
+          Version: ${VERSION}
+          Section: graphics
+          Priority: optional
+          Architecture: amd64
+          Maintainer: Maalfer
+          Depends: libgtk-3-0, libcairo2, libgdk-pixbuf-2.0-0, wl-clipboard
+          Description: Capturador de pantalla para Wayland (GNOME, COSMIC, KDE Plasma)
+           Pingushot captura pantallas usando xdg-desktop-portal e incluye
+           un editor de anotaciones estilo Flameshot.
+          EOF
+          dpkg-deb --build pkg/deb "pingushot_${VERSION}_amd64.deb"
+
+      - name: Create APT repository structure
+        run: |
+          mkdir -p apt-repo/pool/main
+          mkdir -p apt-repo/dists/stable/main/binary-amd64
+          cp *.deb apt-repo/pool/main/
+          cd apt-repo
+          dpkg-scanpackages --multiversion pool /dev/null > dists/stable/main/binary-amd64/Packages
+          gzip -k -f dists/stable/main/binary-amd64/Packages
+          cat > dists/stable/Release <<EOF
+          Origin: Pingushot
+          Label: Pingushot
+          Suite: stable
+          Codename: stable
+          Architectures: amd64
+          Components: main
+          Description: Pingushot APT repository
+          EOF
+          apt-ftparchive release dists/stable >> dists/stable/Release || true
+
+      - name: Deploy APT repo to GitHub Pages
+        uses: peaceiris/actions-gh-pages@v4
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_dir: ./apt-repo
+          publish_branch: gh-pages

@@ -1,0 +1,224 @@
+use anyhow::{anyhow, Context, Result};
+use ashpd::desktop::screenshot::Screenshot;
+use chrono::Local;
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+
+async fn request_uri(interactive: bool) -> Result<String> {
+    // Usa xdg-desktop-portal (funciona bien en GNOME, KDE Plasma y COSMIC)
+    let response = Screenshot::request()
+        .interactive(interactive)
+        .modal(true)
+        .send()
+        .await
+        .context("Falló la solicitud al portal de capturas (xdg-desktop-portal)")?
+        .response()
+        .context("El portal no devolvió una respuesta válida (¿se canceló la captura?)")?;
+
+    Ok(response.uri().as_str().to_string())
+}
+
+/// Copia el resultado del portal (file:// o clipboard://) a `dest_path`.
+fn materialize_capture(uri: &str, dest_path: &Path) -> Result<()> {
+    if let Some(src_path) = uri_to_path(uri) {
+        // El portal devolvió un archivo temporal; lo copiamos a destino.
+        fs::copy(&src_path, dest_path).with_context(|| {
+            format!(
+                "No se pudo copiar la captura de {} a {}",
+                src_path.display(),
+                dest_path.display()
+            )
+        })?;
+    } else if uri.starts_with("clipboard://") {
+        // Algunos portales (p. ej. COSMIC) dejan la captura en el portapapeles.
+        save_from_clipboard(dest_path)
+            .context("El portal dejó la captura en el portapapeles, pero no se pudo leer")?;
+    } else {
+        return Err(anyhow!("URI de captura no soportada: {uri}"));
+    }
+    Ok(())
+}
+
+fn temp_path(prefix: &str) -> PathBuf {
+    std::env::temp_dir().join(format!(
+        "pingushot-{}-{}-{}.png",
+        prefix,
+        std::process::id(),
+        Local::now().format("%Y%m%d-%H%M%S")
+    ))
+}
+
+/// Captura de pantalla completa SIN selector del portal.
+/// Devuelve la ruta de un archivo temporal con la captura cruda
+/// (todas las pantallas según lo que devuelva el portal).
+pub async fn capture_raw_fullscreen() -> Result<PathBuf> {
+    let uri = request_uri(false).await?;
+    let dest_path = temp_path("raw");
+    materialize_capture(&uri, &dest_path)?;
+    Ok(dest_path)
+}
+
+/// Copia un archivo temporal (p. ej. la selección del selector) al
+/// directorio de salida con nombre timestamped. Devuelve la ruta final.
+pub fn save_temp_as(src: &Path, output_dir: Option<&Path>) -> Result<PathBuf> {
+    let dest_dir = resolve_output_dir(output_dir)?;
+    fs::create_dir_all(&dest_dir)
+        .with_context(|| format!("No se pudo crear el directorio: {}", dest_dir.display()))?;
+
+    let filename = format!("pingushot-{}.png", Local::now().format("%Y-%m-%d_%H-%M-%S"));
+    let dest_path = dest_dir.join(filename);
+    fs::copy(src, &dest_path).with_context(|| {
+        format!(
+            "No se pudo copiar {} a {}",
+            src.display(),
+            dest_path.display()
+        )
+    })?;
+    Ok(dest_path)
+}
+
+pub async fn capture_screenshot(interactive: bool, output_dir: Option<&Path>) -> Result<PathBuf> {
+    let uri = request_uri(interactive).await?;
+    let dest_dir = resolve_output_dir(output_dir)?;
+    fs::create_dir_all(&dest_dir)
+        .with_context(|| format!("No se pudo crear el directorio: {}", dest_dir.display()))?;
+
+    let filename = format!("pingushot-{}.png", Local::now().format("%Y-%m-%d_%H-%M-%S"));
+    let dest_path = dest_dir.join(filename);
+    materialize_capture(&uri, &dest_path)?;
+
+    Ok(dest_path)
+}
+
+fn save_from_clipboard(dest_path: &Path) -> Result<()> {
+    // Intento 1: wl-paste (Wayland)
+    let wl = Command::new("wl-paste")
+        .arg("--type")
+        .arg("image/png")
+        .output();
+    if let Ok(out) = wl {
+        if out.status.success() && !out.stdout.is_empty() {
+            fs::write(dest_path, &out.stdout)
+                .with_context(|| format!("No se pudo escribir {}", dest_path.display()))?;
+            return Ok(());
+        }
+    }
+
+    // Intento 2: python3 + GI (GTK3) como fallback cuando no hay wl-paste.
+    // Se usa un proceso separado para no inicializar GTK en este proceso.
+    let py = format!(
+        "import gi,sys\n\
+         gi.require_version('Gtk','3.0')\n\
+         gi.require_version('Gdk','3.0')\n\
+         from gi.repository import Gtk, Gdk\n\
+         cb = Gtk.Clipboard.get(Gdk.SELECTION_CLIPBOARD)\n\
+         img = cb.wait_for_image()\n\
+         if img is None:\n\
+         \t sys.exit(2)\n\
+         img.savev(sys.argv[1], 'png', [], [])\n"
+    );
+    let py_out = Command::new("python3")
+        .arg("-c")
+        .arg(&py)
+        .arg(dest_path)
+        .output();
+    if let Ok(out) = py_out {
+        if out.status.success() && dest_path.exists() {
+            return Ok(());
+        }
+    }
+
+    Err(anyhow!(
+        "El portal dejó la captura en el portapapeles, pero no se pudo leer la imagen. Instala 'wl-clipboard' (wl-paste) o verifica el portal."
+    ))
+}
+
+fn uri_to_path(uri: &str) -> Option<PathBuf> {
+    let raw = uri.strip_prefix("file://")?;
+    // Decodificación mínima de percent-encoding para rutas comunes.
+    let decoded = percent_decode(raw);
+    Some(PathBuf::from(decoded))
+}
+
+fn percent_decode(input: &str) -> String {
+    let bytes = input.as_bytes();
+    let mut out: Vec<u8> = Vec::with_capacity(bytes.len());
+    let mut i = 0;
+    while i < bytes.len() {
+        if bytes[i] == b'%' && i + 2 < bytes.len() {
+            if let (Some(h), Some(l)) = (hex_val(bytes[i + 1]), hex_val(bytes[i + 2])) {
+                out.push((h << 4) | l);
+                i += 3;
+                continue;
+            }
+        }
+        out.push(bytes[i]);
+        i += 1;
+    }
+    String::from_utf8_lossy(&out).into_owned()
+}
+
+fn hex_val(b: u8) -> Option<u8> {
+    match b {
+        b'0'..=b'9' => Some(b - b'0'),
+        b'a'..=b'f' => Some(b - b'a' + 10),
+        b'A'..=b'F' => Some(b - b'A' + 10),
+        _ => None,
+    }
+}
+
+pub fn resolve_output_dir(output_dir: Option<&Path>) -> Result<PathBuf> {
+    if let Some(dir) = output_dir {
+        return Ok(dir.to_path_buf());
+    }
+    let pictures = dirs::picture_dir().unwrap_or_else(|| {
+        dirs::home_dir()
+            .unwrap_or_else(|| PathBuf::from("."))
+            .join("Pictures")
+    });
+    Ok(pictures.join("Screenshots"))
+}
+
+pub fn copy_to_clipboard(path: &Path) -> Result<()> {
+    // En Wayland, wl-copy es la opción más fiable y ampliamente disponible.
+    // Copiamos tanto la imagen (para pegar en apps) como texto con la ruta como fallback.
+    let status = Command::new("wl-copy")
+        .arg("--type")
+        .arg("image/png")
+        .stdin(std::fs::File::open(path).context("No se pudo abrir la imagen para copiarla")?)
+        .status();
+
+    match status {
+        Ok(s) if s.success() => return Ok(()),
+        Ok(s) => {
+            return Err(anyhow!("wl-copy salió con estado: {s}"));
+        }
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+            return Err(anyhow!(
+                "wl-copy no está instalado. Instálalo (paquete 'wl-clipboard') para copiar al portapapeles"
+            ));
+        }
+        Err(e) => return Err(e.into()),
+    }
+}
+
+pub fn doctor() {
+    println!("pingushot doctor");
+    println!("================");
+    println!("Sesión: {}", std::env::var("XDG_SESSION_TYPE").unwrap_or_else(|_| "(desconocido)".into()));
+    println!("Escritorio: {}", std::env::var("XDG_CURRENT_DESKTOP").unwrap_or_else(|_| "(desconocido)".into()));
+    println!("Wayland display: {}", std::env::var("WAYLAND_DISPLAY").unwrap_or_else(|_| "(no definido)".into()));
+    println!("Portal (xdg-desktop-portal): requerido para captura en Wayland");
+
+    let has_wl_copy = Command::new("sh")
+        .arg("-c")
+        .arg("command -v wl-copy >/dev/null 2>&1")
+        .status()
+        .map(|s| s.success())
+        .unwrap_or(false);
+    println!("wl-copy: {}", if has_wl_copy { "OK" } else { "NO ENCONTRADO (instala wl-clipboard)" });
+
+    let out_dir = resolve_output_dir(None).unwrap_or_else(|_| PathBuf::from("(error)"));
+    println!("Directorio de salida por defecto: {}", out_dir.display());
+}

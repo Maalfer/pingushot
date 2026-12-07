@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Pingushot
+Comment=Capturador de pantalla estilo Flameshot para Wayland
+Exec=pingushot
+Icon=pingushot
+Terminal=false
+Categories=Graphics;Utility;
+Keywords=screenshot;capture;screen;captura;
+StartupNotify=false

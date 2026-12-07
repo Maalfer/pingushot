@@ -17,6 +17,9 @@ set -euo pipefail
 DEST="${1:?uso: windows-bundle.sh <carpeta destino> <pingushot.exe>}"
 EXE="${2:?uso: windows-bundle.sh <carpeta destino> <pingushot.exe>}"
 PREFIX="${MINGW_PREFIX:-/mingw64}"
+# El `timeout` de coreutils, capturado antes de quitar MSYS2 del PATH: Windows
+# trae otro programa llamado timeout.exe, con otra sintaxis.
+TIMEOUT_BIN="$(command -v timeout)"
 
 mkdir -p "$DEST/bin"
 strip "$EXE"
@@ -40,6 +43,7 @@ copy_deps() {
   done
 }
 copy_deps "$DEST/bin/pingushot.exe"
+echo ">> $(find "$DEST/bin" -name '*.dll' | wc -l) DLL copiadas junto al ejecutable"
 
 # Recursos que GTK, GLib y fontconfig buscan respecto a su DLL.
 copy_if_exists() {
@@ -60,7 +64,7 @@ echo ">> Comprobando el paquete (sin MSYS2 en el PATH)…"
 LOG="$(mktemp)"
 # Con límite de tiempo: si el cargador mostrara un aviso por DLL ausente, el
 # trabajo quedaría colgado.
-if ! PATH="$PWD/$DEST/bin:/c/Windows/System32:/c/Windows" timeout 180 "$DEST/bin/pingushot.exe" doctor > "$LOG" 2>&1; then
+if ! PATH="$PWD/$DEST/bin:/c/Windows/System32:/c/Windows" "$TIMEOUT_BIN" 180 "$DEST/bin/pingushot.exe" doctor > "$LOG" 2>&1; then
   cat "$LOG"
   echo "ERROR: el ejecutable empaquetado no arranca (¿falta alguna DLL?)"
   exit 1

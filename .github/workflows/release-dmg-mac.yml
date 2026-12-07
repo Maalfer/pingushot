@@ -15,11 +15,11 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # macos-latest es Apple Silicon (arm64); macos-13 es Intel (x86_64)
+          # macos-latest es Apple Silicon (arm64); macos-15-intel es Intel (x86_64)
           - runner: macos-latest
             arch: arm64
             suffix: mac_arm64
-          - runner: macos-13
+          - runner: macos-15-intel
             arch: x86_64
             suffix: mac_x64
     runs-on: ${{ matrix.runner }}

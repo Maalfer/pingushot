@@ -21,6 +21,28 @@ const ID_FOLDER: &str = "pingushot-folder";
 const ID_ABOUT: &str = "pingushot-about";
 const ID_QUIT: &str = "pingushot-quit";
 
+/// En macOS, garantiza que la app tenga el permiso de Grabación de pantalla:
+/// si no lo tiene, dispara el diálogo nativo del sistema en el arranque (en
+/// vez de descubrirlo a mitad de la primera captura). Tras concederlo en
+/// Ajustes del Sistema hay que reiniciar la app para que surta efecto.
+#[cfg(target_os = "macos")]
+fn ensure_screen_capture_permission() {
+    extern "C" {
+        fn CGPreflightScreenCaptureAccess() -> bool;
+        fn CGRequestScreenCaptureAccess() -> bool;
+    }
+    unsafe {
+        if !CGPreflightScreenCaptureAccess() {
+            eprintln!("Pidiendo el permiso de Grabación de pantalla…");
+            CGRequestScreenCaptureAccess();
+        }
+    }
+}
+
+/// En Windows la captura de pantalla no está soportada: nada que pedir.
+#[cfg(windows)]
+fn ensure_screen_capture_permission() {}
+
 /// Ejecuta la app residente: crea el icono en la bandeja y atiende los
 /// clics y el menú hasta que el usuario elige "Salir".
 ///
@@ -28,6 +50,7 @@ const ID_QUIT: &str = "pingushot-quit";
 /// Shell_NotifyIcon (Windows) lo exigen.
 pub fn run_tray() -> Result<()> {
     gtk::init().context("No se pudo iniciar GTK")?;
+    ensure_screen_capture_permission();
 
     let menu = Menu::new();
     menu.append(&MenuItem::with_id(

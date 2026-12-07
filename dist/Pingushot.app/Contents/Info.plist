@@ -5,8 +5,8 @@
   <key>CFBundleName</key><string>Pingushot</string>
   <key>CFBundleDisplayName</key><string>Pingushot</string>
   <key>CFBundleIdentifier</key><string>io.github.maalfer.pingushot</string>
-  <key>CFBundleVersion</key><string>0.2.1796657183</string>
-  <key>CFBundleShortVersionString</key><string>0.2.1796657183</string>
+  <key>CFBundleVersion</key><string>0.2.1796658654</string>
+  <key>CFBundleShortVersionString</key><string>0.2.1796658654</string>
   <key>CFBundleExecutable</key><string>pingushot</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleIconFile</key><string>pingushot</string>

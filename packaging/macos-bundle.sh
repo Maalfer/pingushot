@@ -130,7 +130,22 @@ EOF
 # Firma ad-hoc: obligatoria en Apple Silicon (las cabeceras modificadas
 # invalidan la firma original). No elimina el aviso de Gatekeeper al descargar
 # la app, pero da una firma consistente para el permiso de Grabación de pantalla.
-codesign --force --deep --sign - "$APP"
+# Firma. Sin certificado propio se usa ad-hoc (identidad nueva en cada
+# build, y el permiso de Grabación de pantalla vuelve a pedirse tras cada
+# actualización). Si en el llavero existe un certificado de firma propio
+# (crea uno una sola vez con `packaging/macos-create-cert.sh`), se usa ése:
+# identidad estable → el permiso concedido sobrevive a las actualizaciones.
+SIGN_IDENTITY="$(security find-identity -v -p codesigning 2>/dev/null | awk -F'"' '/Pingushot/ {print $2; exit}')"
+if [ -n "$SIGN_IDENTITY" ]; then
+  echo ">> Firma con identidad estable: $SIGN_IDENTITY"
+  codesign --force --deep --sign "$SIGN_IDENTITY" "$APP"
+else
+  echo ">> Sin certificado propio: firma ad-hoc (identidad nueva en cada build)"
+  # Obligatoria en Apple Silicon (las cabeceras modificadas invalidan la
+  # firma original). No elimina el aviso de Gatekeeper al descargar la app,
+  # pero da una firma consistente para el permiso de Grabación de pantalla.
+  codesign --force --deep --sign - "$APP"
+fi
 
 # ── Comprobaciones ───────────────────────────────────────────────────────────
 # 1) Ninguna dependencia puede quedar fuera del bundle, salvo las del sistema.

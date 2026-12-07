@@ -1,5 +1,5 @@
-use gdk_pixbuf::Pixbuf;
 use gdk_pixbuf::prelude::*;
+use gdk_pixbuf::Pixbuf;
 use std::cell::RefCell;
 use std::collections::HashMap;
 

@@ -45,6 +45,10 @@ enum Command {
         /// Imprimir solo la ruta del archivo resultante
         #[arg(long)]
         print_path: bool,
+
+        /// Esperar N segundos antes de capturar (para menús/desplegables)
+        #[arg(short, long, default_value_t = 0)]
+        delay: u64,
     },
 
     /// Abre el editor de anotaciones sobre una imagen existente
@@ -127,23 +131,22 @@ async fn main() -> Result<()> {
             no_editor,
             no_clipboard,
             print_path,
+            delay,
         } => {
+            if delay > 0 {
+                eprintln!("Captura en {delay}s… (tienes tiempo de abrir menús o tooltips)");
+                tokio::time::sleep(std::time::Duration::from_secs(delay)).await;
+            }
             let path = match mode {
-                CaptureMode::Region => {
-                    match flow::capture_region(output.as_deref()).await? {
-                        Some(p) => p,
-                        None => {
-                            println!("Captura cancelada.");
-                            return Ok(());
-                        }
+                CaptureMode::Region => match flow::capture_region(output.as_deref()).await? {
+                    Some(p) => p,
+                    None => {
+                        println!("Captura cancelada.");
+                        return Ok(());
                     }
-                }
-                CaptureMode::Interactive => {
-                    flow::capture_portal(true, output.as_deref()).await?
-                }
-                CaptureMode::Fullscreen => {
-                    flow::capture_portal(false, output.as_deref()).await?
-                }
+                },
+                CaptureMode::Interactive => flow::capture_portal(true, output.as_deref()).await?,
+                CaptureMode::Fullscreen => flow::capture_portal(false, output.as_deref()).await?,
             };
 
             let final_path = flow::finish_capture(&path, no_editor, no_clipboard);
@@ -166,16 +169,14 @@ async fn main() -> Result<()> {
         Command::Doctor => {
             capture::doctor();
         }
-        Command::Select { input, output } => {
-            match selector::select_region(&input, &output) {
-                Ok(true) => std::process::exit(0),
-                Ok(false) => std::process::exit(2),
-                Err(e) => {
-                    eprintln!("Error en el selector: {e}");
-                    std::process::exit(1);
-                }
+        Command::Select { input, output } => match selector::select_region(&input, &output) {
+            Ok(true) => std::process::exit(0),
+            Ok(false) => std::process::exit(2),
+            Err(e) => {
+                eprintln!("Error en el selector: {e}");
+                std::process::exit(1);
             }
-        }
+        },
         Command::ClipboardServe {
             path,
             delete,
@@ -205,7 +206,10 @@ async fn run_default_capture() -> Result<()> {
 }
 
 fn default_edited_path(input: &std::path::Path) -> std::path::PathBuf {
-    let stem = input.file_stem().and_then(|s| s.to_str()).unwrap_or("image");
+    let stem = input
+        .file_stem()
+        .and_then(|s| s.to_str())
+        .unwrap_or("image");
     let ext = input.extension().and_then(|s| s.to_str()).unwrap_or("png");
     input.with_file_name(format!("{stem}-edited.{ext}"))
 }

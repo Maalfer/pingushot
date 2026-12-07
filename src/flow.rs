@@ -1,13 +1,15 @@
 use anyhow::{Context, Result};
 use std::path::{Path, PathBuf};
 
-use crate::{capture, editor};
 #[cfg(not(target_os = "macos"))]
 use crate::selector;
+use crate::{capture, editor};
 
 /// Modo `region`: captura completa y recorte con selector.
+///
 /// - Linux/Wayland: portal captura todo + overlay propio estilo Flameshot.
 /// - macOS: `screencapture -i` (selector nativo de macOS).
+///
 /// Devuelve None si el usuario cancela la selección.
 pub async fn capture_region(output_dir: Option<&Path>) -> Result<Option<PathBuf>> {
     #[cfg(target_os = "macos")]

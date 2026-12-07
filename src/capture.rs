@@ -81,10 +81,7 @@ fn screencapture(extra_args: &[&str], dest: &Path) -> Result<()> {
         .arg(dest)
         .status()
         .context("No se pudo ejecutar 'screencapture'")?;
-    let nonempty = dest
-        .metadata()
-        .map(|m| m.len() > 0)
-        .unwrap_or(false);
+    let nonempty = dest.metadata().map(|m| m.len() > 0).unwrap_or(false);
     if !status.success() || !nonempty {
         let _ = fs::remove_file(dest);
         return Err(anyhow!(
@@ -152,8 +149,7 @@ fn save_from_clipboard(dest_path: &Path) -> Result<()> {
 
     // Intento 2: python3 + GI (GTK3) como fallback cuando no hay wl-paste.
     // Se usa un proceso separado para no inicializar GTK en este proceso.
-    let py = format!(
-        "import gi,sys\n\
+    let py = "import gi,sys\n\
          gi.require_version('Gtk','3.0')\n\
          gi.require_version('Gdk','3.0')\n\
          from gi.repository import Gtk, Gdk\n\
@@ -162,7 +158,7 @@ fn save_from_clipboard(dest_path: &Path) -> Result<()> {
          if img is None:\n\
          \t sys.exit(2)\n\
          img.savev(sys.argv[1], 'png', [], [])\n"
-    );
+        .to_string();
     let py_out = Command::new("python3")
         .arg("-c")
         .arg(&py)
@@ -263,17 +259,15 @@ pub fn copy_to_clipboard(path: &Path, delete_after_load: bool) -> Result<()> {
             if delete_after_load {
                 let _ = fs::remove_file(path);
             }
-            return Ok(());
+            Ok(())
         }
-        Ok(s) => {
-            return Err(anyhow!("wl-copy salió con estado: {s}"));
-        }
+        Ok(s) => Err(anyhow!("wl-copy salió con estado: {s}")),
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
             // Sin wl-copy: usamos nuestro propio servidor de portapapeles.
             spawn_clipboard_server(path, delete_after_load);
-            return Ok(());
+            Ok(())
         }
-        Err(e) => return Err(e.into()),
+        Err(e) => Err(e.into()),
     }
 }
 
@@ -317,7 +311,11 @@ pub fn spawn_clipboard_server(path: &Path, delete_after_load: bool) {
 /// el cliente, así que el servidor debe seguir corriendo para que la
 /// copia sobreviva al cierre de la app principal. Termina cuando otro
 /// proceso toma la selección o al recibir SIGTERM.
-pub fn serve_clipboard(path: &Path, delete_after_load: bool, pid_file: Option<&Path>) -> Result<()> {
+pub fn serve_clipboard(
+    path: &Path,
+    delete_after_load: bool,
+    pid_file: Option<&Path>,
+) -> Result<()> {
     gtk::init()?;
     let pix = Pixbuf::from_file(path)
         .with_context(|| format!("No se pudo cargar la imagen {}", path.display()))?;
@@ -328,8 +326,8 @@ pub fn serve_clipboard(path: &Path, delete_after_load: bool, pid_file: Option<&P
         let _ = fs::write(pf, std::process::id().to_string());
     }
     let display = gdk::Display::default().context("No hay display disponible")?;
-    let clipboard = gtk::Clipboard::default(&display)
-        .context("No se pudo obtener el portapapeles")?;
+    let clipboard =
+        gtk::Clipboard::default(&display).context("No se pudo obtener el portapapeles")?;
     clipboard.set_image(&pix);
     clipboard.store();
     gtk::main();
@@ -342,9 +340,18 @@ pub fn serve_clipboard(path: &Path, delete_after_load: bool, pid_file: Option<&P
 pub fn doctor() {
     println!("pingushot doctor");
     println!("================");
-    println!("Sesión: {}", std::env::var("XDG_SESSION_TYPE").unwrap_or_else(|_| "(desconocido)".into()));
-    println!("Escritorio: {}", std::env::var("XDG_CURRENT_DESKTOP").unwrap_or_else(|_| "(desconocido)".into()));
-    println!("Wayland display: {}", std::env::var("WAYLAND_DISPLAY").unwrap_or_else(|_| "(no definido)".into()));
+    println!(
+        "Sesión: {}",
+        std::env::var("XDG_SESSION_TYPE").unwrap_or_else(|_| "(desconocido)".into())
+    );
+    println!(
+        "Escritorio: {}",
+        std::env::var("XDG_CURRENT_DESKTOP").unwrap_or_else(|_| "(desconocido)".into())
+    );
+    println!(
+        "Wayland display: {}",
+        std::env::var("WAYLAND_DISPLAY").unwrap_or_else(|_| "(no definido)".into())
+    );
     println!("Portal (xdg-desktop-portal): requerido para captura en Wayland");
 
     let has_wl_copy = Command::new("sh")
@@ -353,8 +360,78 @@ pub fn doctor() {
         .status()
         .map(|s| s.success())
         .unwrap_or(false);
-    println!("wl-copy: {}", if has_wl_copy { "OK" } else { "NO ENCONTRADO (instala wl-clipboard)" });
+    println!(
+        "wl-copy: {}",
+        if has_wl_copy {
+            "OK"
+        } else {
+            "NO ENCONTRADO (instala wl-clipboard)"
+        }
+    );
 
     let out_dir = resolve_output_dir(None).unwrap_or_else(|_| PathBuf::from("(error)"));
     println!("Directorio de salida por defecto: {}", out_dir.display());
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn percent_decode_basico() {
+        assert_eq!(percent_decode("hola%20mundo"), "hola mundo");
+        assert_eq!(percent_decode("100%25"), "100%");
+        assert_eq!(percent_decode("sin%20codificar"), "sin codificar");
+    }
+
+    #[test]
+    fn percent_decode_utf8() {
+        // "á" en UTF-8 es 0xC3 0xA1
+        assert_eq!(percent_decode("%C3%A1"), "á");
+        assert_eq!(
+            percent_decode("captura%20%F0%9F%96%BC%EF%B8%8F.png"),
+            "captura 🖼️.png"
+        );
+    }
+
+    #[test]
+    fn percent_decode_invalido() {
+        // Secuencias incompletas o no hex se dejan tal cual
+        assert_eq!(percent_decode("%"), "%");
+        assert_eq!(percent_decode("%2"), "%2");
+        assert_eq!(percent_decode("%zz"), "%zz");
+        assert_eq!(percent_decode("abc%20def%"), "abc def%");
+    }
+
+    #[test]
+    fn hex_val_valido() {
+        assert_eq!(hex_val(b'0'), Some(0));
+        assert_eq!(hex_val(b'9'), Some(9));
+        assert_eq!(hex_val(b'a'), Some(10));
+        assert_eq!(hex_val(b'F'), Some(15));
+        assert_eq!(hex_val(b'g'), None);
+        assert_eq!(hex_val(b' '), None);
+    }
+
+    #[test]
+    fn uri_to_path_file() {
+        assert_eq!(
+            uri_to_path("file:///tmp/captura%20final.png"),
+            Some(PathBuf::from("/tmp/captura final.png"))
+        );
+    }
+
+    #[test]
+    fn uri_to_path_no_file() {
+        assert_eq!(uri_to_path("https://example.com/x.png"), None);
+        assert_eq!(uri_to_path("clipboard://abc"), None);
+    }
+
+    #[test]
+    fn temp_path_nombre() {
+        let p = temp_path("test");
+        let name = p.file_name().unwrap().to_str().unwrap();
+        assert!(name.starts_with("pingushot-test-"));
+        assert!(name.ends_with(".png"));
+    }
 }

@@ -3,9 +3,7 @@ use cairo::Context as CairoContext;
 use gdk::prelude::*;
 use gdk_pixbuf::Pixbuf;
 use gtk::prelude::*;
-use gtk::{
-    ApplicationWindow, Button, DrawingArea, Entry, Orientation, Overlay,
-};
+use gtk::{ApplicationWindow, Button, DrawingArea, Entry, Orientation, Overlay};
 use std::cell::RefCell;
 use std::f64::consts::PI;
 use std::path::PathBuf;
@@ -76,8 +74,12 @@ struct State {
 }
 
 pub fn run_editor(config: EditorConfig) -> Result<Option<PathBuf>> {
-    let base = Pixbuf::from_file(&config.input_path)
-        .with_context(|| format!("No se pudo abrir la imagen: {}", config.input_path.display()))?;
+    let base = Pixbuf::from_file(&config.input_path).with_context(|| {
+        format!(
+            "No se pudo abrir la imagen: {}",
+            config.input_path.display()
+        )
+    })?;
 
     let app = gtk::Application::builder()
         .application_id("io.github.pingushot.Editor")
@@ -133,8 +135,8 @@ fn build_ui(
             (g.width(), g.height())
         })
         .unwrap_or((1920, 1080));
-    let win_w = ((base.width() + 48) as i32).clamp(480, (scr_w - 32).max(480));
-    let win_h = ((base.height() + 190) as i32).clamp(400, (scr_h - 32).max(400));
+    let win_w = (base.width() + 48).clamp(480, (scr_w - 32).max(480));
+    let win_h = (base.height() + 190).clamp(400, (scr_h - 32).max(400));
 
     let window = ApplicationWindow::builder()
         .application(app)
@@ -164,11 +166,7 @@ button { padding: 5px 12px; }\n\
     // Header bar nativa: título + acciones principales a la derecha
     let header = gtk::HeaderBar::new();
     header.set_title(Some("Pingushot — Editor"));
-    if let Some(name) = config
-        .input_path
-        .file_name()
-        .and_then(|n| n.to_str())
-    {
+    if let Some(name) = config.input_path.file_name().and_then(|n| n.to_str()) {
         header.set_subtitle(Some(name));
     }
     header.set_show_close_button(true);
@@ -247,7 +245,9 @@ button { padding: 5px 12px; }\n\
     opts_bar.pack_start(&size_label, false, false, 0);
     let size_adj = gtk::Adjustment::new(3.0, 1.0, 20.0, 1.0, 2.0, 0.0);
     let size_spin = gtk::SpinButton::new(Some(&size_adj), 1.0, 0);
-    size_spin.set_tooltip_text(Some("Grosor del trazo (también ajusta el tamaño del texto)"));
+    size_spin.set_tooltip_text(Some(
+        "Grosor del trazo (también ajusta el tamaño del texto)",
+    ));
     let st_size = state.clone();
     size_spin.connect_value_changed(move |s| {
         st_size.borrow_mut().size = s.value();
@@ -595,10 +595,7 @@ button { padding: 5px 12px; }\n\
                         eprintln!("Error al guardar: {e}");
                     } else {
                         println!("Captura guardada en: {}", st.output_path.display());
-                        status_c.set_text(&format!(
-                            "Guardado en {}",
-                            st.output_path.display()
-                        ));
+                        status_c.set_text(&format!("Guardado en {}", st.output_path.display()));
                         *output_c.borrow_mut() = Some(st.output_path.clone());
                         window_c.close();
                     }
@@ -626,7 +623,10 @@ button { padding: 5px 12px; }\n\
                         let clipboard = gtk::Clipboard::default(&display).unwrap();
                         clipboard.set_image(&pix);
                         clipboard.store();
-                        println!("Imagen copiada al portapapeles (y guardada en: {})", st.output_path.display());
+                        println!(
+                            "Imagen copiada al portapapeles (y guardada en: {})",
+                            st.output_path.display()
+                        );
                         status_c.set_text("Copiado al portapapeles");
                         *output_c.borrow_mut() = Some(st.output_path.clone());
                         // Portapapeles persistente: wl-copy (vía
@@ -645,9 +645,12 @@ button { padding: 5px 12px; }\n\
                         }
                         // Dar tiempo al clipboard manager antes de cerrar
                         let win = window_c.clone();
-                        glib::timeout_add_local_once(std::time::Duration::from_millis(200), move || {
-                            win.close();
-                        });
+                        glib::timeout_add_local_once(
+                            std::time::Duration::from_millis(200),
+                            move || {
+                                win.close();
+                            },
+                        );
                     } else {
                         eprintln!("No se pudo acceder al display para copiar.");
                     }
@@ -796,7 +799,7 @@ fn draw_selection_box(cr: &CairoContext, ann: &Annotation) {
 // Límites aproximados de una anotación (para selección y caja visible)
 fn ann_bounds(ann: &Annotation) -> Option<(f64, f64, f64, f64)> {
     if ann.tool == Tool::Text {
-        let &(x, y) = ann.points.get(0)?;
+        let &(x, y) = ann.points.first()?;
         let fs = (ann.size * 4.0).max(14.0);
         let w = ann.text.chars().count() as f64 * fs * 0.55;
         return Some((x - 4.0, y - fs * 1.3, x + w + 4.0, y + fs * 0.3));
@@ -844,7 +847,7 @@ fn ann_hit(ann: &Annotation, x: f64, y: f64) -> bool {
     match ann.tool {
         Tool::Select => false,
         Tool::Text => {
-            let Some(&(tx, ty)) = ann.points.get(0) else {
+            let Some(&(tx, ty)) = ann.points.first() else {
                 return false;
             };
             let fs = (ann.size * 4.0).max(14.0);
@@ -852,12 +855,10 @@ fn ann_hit(ann: &Annotation, x: f64, y: f64) -> bool {
             x >= tx - tol && x <= tx + w + tol && y >= ty - fs * 1.3 - tol && y <= ty + tol
         }
         Tool::Rect => {
-            let (Some(&(x1, y1)), Some(&(x2, y2))) = (ann.points.get(0), ann.points.get(1))
-            else {
+            let (Some(&(x1, y1)), Some(&(x2, y2))) = (ann.points.first(), ann.points.get(1)) else {
                 return false;
             };
-            let (rx0, ry0, rx1, ry1) =
-                (x1.min(x2), y1.min(y2), x1.max(x2), y1.max(y2));
+            let (rx0, ry0, rx1, ry1) = (x1.min(x2), y1.min(y2), x1.max(x2), y1.max(y2));
             let inside = x >= rx0 - tol && x <= rx1 + tol && y >= ry0 - tol && y <= ry1 + tol;
             if !inside {
                 return false;
@@ -870,8 +871,7 @@ fn ann_hit(ann: &Annotation, x: f64, y: f64) -> bool {
             !(x > rx0 + inner && x < rx1 - inner && y > ry0 + inner && y < ry1 - inner)
         }
         Tool::Ellipse => {
-            let (Some(&(x1, y1)), Some(&(x2, y2))) = (ann.points.get(0), ann.points.get(1))
-            else {
+            let (Some(&(x1, y1)), Some(&(x2, y2))) = (ann.points.first(), ann.points.get(1)) else {
                 return false;
             };
             let cx = (x1 + x2) / 2.0;
@@ -890,17 +890,19 @@ fn ann_hit(ann: &Annotation, x: f64, y: f64) -> bool {
         }
         Tool::Blur => {
             // El blur es una zona rectangular: cualquier punto dentro cuenta
-            let (Some(&(x1, y1)), Some(&(x2, y2))) = (ann.points.get(0), ann.points.get(1))
-            else {
+            let (Some(&(x1, y1)), Some(&(x2, y2))) = (ann.points.first(), ann.points.get(1)) else {
                 return false;
             };
-            let (rx0, ry0, rx1, ry1) =
-                (x1.min(x2) - tol, y1.min(y2) - tol, x1.max(x2) + tol, y1.max(y2) + tol);
+            let (rx0, ry0, rx1, ry1) = (
+                x1.min(x2) - tol,
+                y1.min(y2) - tol,
+                x1.max(x2) + tol,
+                y1.max(y2) + tol,
+            );
             x >= rx0 && x <= rx1 && y >= ry0 && y <= ry1
         }
         Tool::Line | Tool::Arrow => {
-            let (Some(&(x1, y1)), Some(&(x2, y2))) = (ann.points.get(0), ann.points.get(1))
-            else {
+            let (Some(&(x1, y1)), Some(&(x2, y2))) = (ann.points.first(), ann.points.get(1)) else {
                 return false;
             };
             dist_seg(x, y, x1, y1, x2, y2) <= tol
@@ -924,7 +926,7 @@ fn draw_annotation(cr: &CairoContext, ann: &Annotation, base: &Pixbuf) {
 
     match ann.tool {
         Tool::Rect => {
-            if let (Some((x1, y1)), Some((x2, y2))) = (ann.points.get(0), ann.points.get(1)) {
+            if let (Some((x1, y1)), Some((x2, y2))) = (ann.points.first(), ann.points.get(1)) {
                 let x = x1.min(*x2);
                 let y = y1.min(*y2);
                 let w = (x2 - x1).abs();
@@ -940,7 +942,7 @@ fn draw_annotation(cr: &CairoContext, ann: &Annotation, base: &Pixbuf) {
             }
         }
         Tool::Ellipse => {
-            if let (Some((x1, y1)), Some((x2, y2))) = (ann.points.get(0), ann.points.get(1)) {
+            if let (Some((x1, y1)), Some((x2, y2))) = (ann.points.first(), ann.points.get(1)) {
                 let cx = (x1 + x2) / 2.0;
                 let cy = (y1 + y2) / 2.0;
                 let rx = (x2 - x1).abs() / 2.0;
@@ -962,14 +964,14 @@ fn draw_annotation(cr: &CairoContext, ann: &Annotation, base: &Pixbuf) {
             }
         }
         Tool::Line => {
-            if let (Some((x1, y1)), Some((x2, y2))) = (ann.points.get(0), ann.points.get(1)) {
+            if let (Some((x1, y1)), Some((x2, y2))) = (ann.points.first(), ann.points.get(1)) {
                 cr.move_to(*x1, *y1);
                 cr.line_to(*x2, *y2);
                 let _ = cr.stroke();
             }
         }
         Tool::Arrow => {
-            if let (Some((x1, y1)), Some((x2, y2))) = (ann.points.get(0), ann.points.get(1)) {
+            if let (Some((x1, y1)), Some((x2, y2))) = (ann.points.first(), ann.points.get(1)) {
                 draw_arrow(cr, *x1, *y1, *x2, *y2, ann.size);
             }
         }
@@ -992,7 +994,7 @@ fn draw_annotation(cr: &CairoContext, ann: &Annotation, base: &Pixbuf) {
             }
         }
         Tool::Text => {
-            if let Some((x, y)) = ann.points.get(0) {
+            if let Some((x, y)) = ann.points.first() {
                 cr.select_font_face("Sans", cairo::FontSlant::Normal, cairo::FontWeight::Bold);
                 cr.set_font_size((ann.size * 4.0).max(14.0));
                 cr.move_to(*x, *y);
@@ -1009,7 +1011,7 @@ fn draw_annotation(cr: &CairoContext, ann: &Annotation, base: &Pixbuf) {
         }
         Tool::Select => {}
         Tool::Blur => {
-            if let (Some((x1, y1)), Some((x2, y2))) = (ann.points.get(0), ann.points.get(1)) {
+            if let (Some((x1, y1)), Some((x2, y2))) = (ann.points.first(), ann.points.get(1)) {
                 draw_pixelate(cr, ann, base, *x1, *y1, *x2, *y2);
             }
         }
@@ -1155,7 +1157,7 @@ fn surface_to_pixbuf(surface: cairo::ImageSurface) -> Pixbuf {
     // Cairo ARgb32 es BGRA premultiplicado en little-endian; Pixbuf espera
     // RGBA no premultiplicado. Preservamos el alfa para que el fondo
     // transparente de los iconos no se vuelva negro.
-    for chunk in bytes.chunks_exact_mut(4) {
+    for chunk in bytes.as_chunks_mut::<4>().0 {
         let a = chunk[3] as u32;
         if a == 0 {
             chunk[0] = 0;
@@ -1284,4 +1286,76 @@ fn tool_icon(tool: Tool) -> Pixbuf {
     drop(cr);
 
     surface_to_pixbuf(surface)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn ann(tool: Tool, pts: &[(f64, f64)]) -> Annotation {
+        let mut a = Annotation::new(tool, (1.0, 0.0, 0.0), 4.0);
+        a.points = pts.to_vec();
+        a
+    }
+
+    #[test]
+    fn dist_seg_basico() {
+        // Punto sobre el segmento
+        assert!((dist_seg(5.0, 0.0, 0.0, 0.0, 10.0, 0.0) - 0.0).abs() < 0.001);
+        // Punto a distancia 3 del segmento
+        assert!((dist_seg(5.0, 3.0, 0.0, 0.0, 10.0, 0.0) - 3.0).abs() < 0.001);
+        // Fuera del rango: distancia al extremo más cercano
+        assert!((dist_seg(-5.0, 0.0, 0.0, 0.0, 10.0, 0.0) - 5.0).abs() < 0.001);
+        assert!((dist_seg(15.0, 4.0, 0.0, 0.0, 10.0, 0.0) - (41f64).sqrt()).abs() < 0.001);
+    }
+
+    #[test]
+    fn hit_test_linea() {
+        let anns = vec![ann(Tool::Line, &[(0.0, 0.0), (100.0, 0.0)])];
+        // Sobre la línea
+        assert_eq!(hit_test(&anns, 50.0, 2.0), Some(0));
+        // Lejos de la línea
+        assert_eq!(hit_test(&anns, 50.0, 50.0), None);
+    }
+
+    #[test]
+    fn hit_test_rect_sin_relleno_solo_borde() {
+        let a = ann(Tool::Rect, &[(0.0, 0.0), (100.0, 100.0)]);
+        // Dentro del rectángulo sin relleno → NO es hit (solo el borde)
+        assert!(!ann_hit(&a, 50.0, 50.0));
+        // Sobre el borde → hit
+        assert!(ann_hit(&a, 2.0, 50.0));
+    }
+
+    #[test]
+    fn hit_test_rect_con_relleno() {
+        let mut a = ann(Tool::Rect, &[(0.0, 0.0), (100.0, 100.0)]);
+        a.filled = true;
+        // Interior cuenta como hit cuando está relleno
+        assert!(ann_hit(&a, 50.0, 50.0));
+    }
+
+    #[test]
+    fn hit_test_dibujo_sobre_otro() {
+        // La anotación superior en la lista gana
+        let anns = vec![
+            ann(Tool::Line, &[(0.0, 0.0), (100.0, 0.0)]),
+            ann(Tool::Line, &[(0.0, 0.0), (100.0, 0.0)]),
+        ];
+        assert_eq!(hit_test(&anns, 50.0, 1.0), Some(1));
+    }
+
+    #[test]
+    fn ann_bounds_texto() {
+        let mut a = ann(Tool::Text, &[(10.0, 20.0)]);
+        a.text = "Hola".into();
+        let (x0, y0, x1, y1) = ann_bounds(&a).unwrap();
+        assert!(x1 > x0 && y1 > y0);
+    }
+
+    #[test]
+    fn ann_bounds_vacio() {
+        let a = ann(Tool::Line, &[]);
+        assert!(ann_bounds(&a).is_none());
+    }
 }

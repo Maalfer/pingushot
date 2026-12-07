@@ -1,10 +1,10 @@
 use anyhow::{Context, Result};
 use cairo::Context as CairoContext;
 use gdk::prelude::*;
+use gdk::WindowTypeHint;
 use gdk_pixbuf::Pixbuf;
 use gtk::prelude::*;
 use gtk::{ApplicationWindow, Button, DrawingArea};
-use gdk::WindowTypeHint;
 use std::cell::RefCell;
 use std::path::Path;
 use std::rc::Rc;
@@ -29,8 +29,8 @@ impl Geom {
 
 struct Shared {
     pixbuf: Pixbuf,
-    bbox: Geom,          // región del escritorio cubierta por la captura
-    scale: (f64, f64),   // píxeles del pixbuf por unidad global
+    bbox: Geom,              // región del escritorio cubierta por la captura
+    scale: (f64, f64),       // píxeles del pixbuf por unidad global
     selection: Option<Geom>, // selección en coordenadas globales
     dragging: bool,
     start: (f64, f64),
@@ -54,8 +54,9 @@ pub fn select_region(input: &Path, output: &Path) -> Result<bool> {
             if let Some(parent) = output.parent() {
                 let _ = std::fs::create_dir_all(parent);
             }
-            pix.savev(output, "png", &[])
-                .with_context(|| format!("No se pudo guardar la selección en {}", output.display()))?;
+            pix.savev(output, "png", &[]).with_context(|| {
+                format!("No se pudo guardar la selección en {}", output.display())
+            })?;
             Ok(true)
         }
         None => Ok(false),
@@ -70,7 +71,9 @@ pub fn select_region(input: &Path, output: &Path) -> Result<bool> {
 ///   selector en este mismo proceso.
 pub fn run_selector(input: &Path, output: &Path) -> Result<bool> {
     let session = std::env::var("XDG_SESSION_TYPE").unwrap_or_default();
-    let has_x11 = std::env::var("DISPLAY").map(|d| !d.is_empty()).unwrap_or(false);
+    let has_x11 = std::env::var("DISPLAY")
+        .map(|d| !d.is_empty())
+        .unwrap_or(false);
 
     if session == "wayland" && has_x11 {
         let exe = std::env::current_exe().context("No se pudo obtener la ruta del ejecutable")?;
@@ -578,8 +581,8 @@ fn draw_view(cr: &CairoContext, st: &Shared, vg: Geom) {
 fn crop_selection(st: &Shared, sel: Geom) -> Option<Pixbuf> {
     let (sx, sy) = st.scale;
     let bbox = st.bbox;
-    let pw = st.pixbuf.width() as i32;
-    let ph = st.pixbuf.height() as i32;
+    let pw = st.pixbuf.width();
+    let ph = st.pixbuf.height();
 
     let x0 = ((sel.x - bbox.x) * sx).round() as i32;
     let y0 = ((sel.y - bbox.y) * sy).round() as i32;
@@ -606,5 +609,111 @@ fn accept_or_cancel(
     }
     for v in views.borrow().iter() {
         v.window.close();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn geom(x: f64, y: f64, w: f64, h: f64) -> Geom {
+        Geom { x, y, w, h }
+    }
+
+    #[test]
+    fn union_geom_single() {
+        let u = union_geom(&[geom(0.0, 0.0, 1920.0, 1080.0)]);
+        assert_eq!((u.x, u.y, u.w, u.h), (0.0, 0.0, 1920.0, 1080.0));
+    }
+
+    #[test]
+    fn union_geom_dos_monitores() {
+        // Monitor principal + secundario a la derecha
+        let u = union_geom(&[
+            geom(0.0, 0.0, 1920.0, 1080.0),
+            geom(1920.0, 0.0, 2560.0, 1440.0),
+        ]);
+        assert_eq!(u.x, 0.0);
+        assert_eq!(u.y, 0.0);
+        assert_eq!(u.w, 4480.0);
+        assert_eq!(u.h, 1440.0);
+    }
+
+    #[test]
+    fn union_geom_offset_negativo() {
+        // Monitores con origen negativo (arriba/izquierda del principal)
+        let u = union_geom(&[
+            geom(-1920.0, -200.0, 1920.0, 1080.0),
+            geom(0.0, 0.0, 1920.0, 1080.0),
+        ]);
+        assert_eq!(u.x, -1920.0);
+        assert_eq!(u.y, -200.0);
+        assert_eq!(u.w, 3840.0);
+        assert_eq!(u.h, 1280.0);
+    }
+
+    #[test]
+    fn compute_layout_pixbuf_que_cubre_todo() {
+        // Captura que cubre los dos monitores (unión)
+        let pix = Pixbuf::new(gdk_pixbuf::Colorspace::Rgb, false, 8, 4480, 1440).unwrap();
+        let geoms = vec![
+            geom(0.0, 0.0, 1920.0, 1080.0),
+            geom(1920.0, 0.0, 2560.0, 1440.0),
+        ];
+        let (bbox, scale) = compute_layout(&pix, &geoms);
+        // Debe elegir la unión, no un monitor individual
+        assert_eq!(bbox.w, 4480.0);
+        assert!((scale.0 - 1.0).abs() < 0.01);
+        assert!((scale.1 - 1.0).abs() < 0.01);
+    }
+
+    #[test]
+    fn compute_layout_pixbuf_un_solo_monitor() {
+        // Captura que solo cubre el monitor principal
+        let pix = Pixbuf::new(gdk_pixbuf::Colorspace::Rgb, false, 8, 1920, 1080).unwrap();
+        let geoms = vec![
+            geom(0.0, 0.0, 1920.0, 1080.0),
+            geom(1920.0, 0.0, 2560.0, 1440.0),
+        ];
+        let (bbox, scale) = compute_layout(&pix, &geoms);
+        assert_eq!(bbox.w, 1920.0);
+        assert_eq!(bbox.h, 1080.0);
+        assert!((scale.0 - 1.0).abs() < 0.01);
+    }
+
+    #[test]
+    fn crop_selection_coordenadas() {
+        // Pixbuf 100x100 que representa un monitor en (0,0); escala 1:1
+        let pix = Pixbuf::new(gdk_pixbuf::Colorspace::Rgb, false, 8, 100, 100).unwrap();
+        let st = Shared {
+            pixbuf: pix,
+            bbox: geom(0.0, 0.0, 100.0, 100.0),
+            scale: (1.0, 1.0),
+            selection: None,
+            dragging: false,
+            start: (0.0, 0.0),
+        };
+        let cropped = crop_selection(&st, geom(10.0, 20.0, 30.0, 40.0)).unwrap();
+        assert_eq!(cropped.width(), 30);
+        assert_eq!(cropped.height(), 40);
+    }
+
+    #[test]
+    fn crop_selection_fuera_de_rango() {
+        let pix = Pixbuf::new(gdk_pixbuf::Colorspace::Rgb, false, 8, 100, 100).unwrap();
+        let st = Shared {
+            pixbuf: pix,
+            bbox: geom(0.0, 0.0, 100.0, 100.0),
+            scale: (1.0, 1.0),
+            selection: None,
+            dragging: false,
+            start: (0.0, 0.0),
+        };
+        // Selección completamente fuera del pixbuf
+        assert!(crop_selection(&st, geom(200.0, 200.0, 50.0, 50.0)).is_none());
+        // Selección parcialmente fuera: se recorta a los límites
+        let c = crop_selection(&st, geom(90.0, 90.0, 50.0, 50.0)).unwrap();
+        assert_eq!(c.width(), 10);
+        assert_eq!(c.height(), 10);
     }
 }

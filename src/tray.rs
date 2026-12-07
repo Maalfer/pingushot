@@ -1,6 +1,6 @@
 use anyhow::{Context, Result};
-use gdk_pixbuf::Pixbuf;
 use gdk_pixbuf::prelude::*;
+use gdk_pixbuf::Pixbuf;
 use gtk::prelude::*;
 use ksni::blocking::TrayMethods as _;
 use ksni::menu::{MenuItem, StandardItem};
@@ -123,15 +123,13 @@ pub fn run_tray() -> Result<()> {
     while let Ok(action) = rx.recv() {
         match action {
             TrayAction::Quit => break,
-            TrayAction::CaptureRegion => {
-                match rt.block_on(crate::flow::capture_region(None)) {
-                    Ok(Some(path)) => {
-                        crate::flow::finish_capture(&path, false, false);
-                    }
-                    Ok(None) => {}
-                    Err(e) => eprintln!("Error al capturar: {e}"),
+            TrayAction::CaptureRegion => match rt.block_on(crate::flow::capture_region(None)) {
+                Ok(Some(path)) => {
+                    crate::flow::finish_capture(&path, false, false);
                 }
-            }
+                Ok(None) => {}
+                Err(e) => eprintln!("Error al capturar: {e}"),
+            },
             TrayAction::CaptureFullscreen => {
                 match rt.block_on(crate::flow::capture_portal(false, None)) {
                     Ok(path) => {
@@ -203,7 +201,12 @@ fn to_ksni_icon(pb: &Pixbuf, size: i32) -> Icon {
         for x in 0..w {
             let idx = y as usize * rowstride + x as usize * n_ch;
             let (r, g, b, a) = if n_ch == 4 {
-                (pixels[idx], pixels[idx + 1], pixels[idx + 2], pixels[idx + 3])
+                (
+                    pixels[idx],
+                    pixels[idx + 1],
+                    pixels[idx + 2],
+                    pixels[idx + 3],
+                )
             } else {
                 (pixels[idx], pixels[idx + 1], pixels[idx + 2], 255)
             };

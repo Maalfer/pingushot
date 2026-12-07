@@ -38,52 +38,20 @@ jobs:
         # Cada runner compila de forma nativa para su arquitectura.
         run: cargo build --release
 
-      - name: Create app bundle
+      - name: Create app bundle (autosuficiente, con prueba de arranque)
+        # El .app lleva dentro las librerías de GTK y sus recursos: un binario
+        # compilado contra Homebrew pide sus dylibs por ruta absoluta y no
+        # arranca en otro Mac. El script reescribe esas rutas, comprueba que no
+        # quede ninguna dependencia fuera del bundle y que la app inicia.
         run: |
           VERSION="${GITHUB_REF_NAME#v}"
           if [ -z "$VERSION" ] || [ "$VERSION" = "$GITHUB_REF_NAME" ]; then
-            VERSION=$(grep -m1 '^version' Cargo.toml | cut -d'"' -f2)
+            VERSION="$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)"
           fi
-          BIN="target/release/pingushot"
-          APP="dist/Pingushot.app"
-          mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
-          cp "$BIN" "$APP/Contents/MacOS/pingushot"
-          cp assets/icon.png "$APP/Contents/Resources/pingushot.png"
-
-          # Icono .icns a partir del logo oficial (macOS no acepta PNG como icono de app)
-          ICONSET="dist/pingushot.iconset"
-          mkdir -p "$ICONSET"
-          for size in 16 32 128 256 512; do
-            sips -z $size $size assets/logo.png --out "$ICONSET/icon_${size}x${size}.png" >/dev/null
-            sips -z $((size*2)) $((size*2)) assets/logo.png --out "$ICONSET/icon_${size}x${size}@2x.png" >/dev/null
-          done
-          iconutil -c icns "$ICONSET" -o "$APP/Contents/Resources/pingushot.icns"
-
-          cat > "$APP/Contents/Info.plist" <<EOF
-          <?xml version="1.0" encoding="UTF-8"?>
-          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-          <plist version="1.0">
-          <dict>
-            <key>CFBundleName</key><string>Pingushot</string>
-            <key>CFBundleDisplayName</key><string>Pingushot</string>
-            <key>CFBundleIdentifier</key><string>io.github.maalfer.pingushot</string>
-            <key>CFBundleVersion</key><string>${VERSION}</string>
-            <key>CFBundleShortVersionString</key><string>${VERSION}</string>
-            <key>CFBundleExecutable</key><string>pingushot</string>
-            <key>CFBundlePackageType</key><string>APPL</string>
-            <key>CFBundleIconFile</key><string>pingushot</string>
-            <key>LSMinimumSystemVersion</key><string>11.0</string>
-            <key>NSHighResolutionCapable</key><true/>
-          </dict>
-          </plist>
-          EOF
-
-          # Firma ad-hoc: no evita el aviso de Gatekeeper en apps descargadas,
-          # pero da una firma consistente para permisos TCC (Grabación de pantalla).
-          codesign --force --deep --sign - "$APP" || true
+          bash packaging/macos-bundle.sh "$VERSION"
 
           mkdir -p dmgroot
-          cp -R "$APP" dmgroot/
+          cp -R dist/Pingushot.app dmgroot/
           create-dmg \
             --volname "Pingushot" \
             --window-size 500 300 \

@@ -388,6 +388,57 @@ pub fn doctor() {
 
     let out_dir = resolve_output_dir(None).unwrap_or_else(|_| PathBuf::from("(error)"));
     println!("Directorio de salida por defecto: {}", out_dir.display());
+
+    gui_report();
+}
+
+/// Diagnóstico de la interfaz gráfica: GTK debe poder iniciarse, cargar PNG
+/// (cargadores de gdk-pixbuf) y medir texto (tipos de letra del sistema).
+/// Es lo que falla en un paquete incompleto (librerías o recursos ausentes).
+fn gui_report() {
+    println!("Interfaz gráfica");
+    match gtk::init() {
+        Ok(()) => println!(
+            "  GTK:            OK ({}.{}.{})",
+            gtk::major_version(),
+            gtk::minor_version(),
+            gtk::micro_version()
+        ),
+        Err(e) => println!("  GTK:            ERROR ({e})"),
+    }
+    let png_ok = crate::logo::load_logo().is_some();
+    println!(
+        "  Cargador PNG:   {}",
+        if png_ok {
+            "OK"
+        } else {
+            "ERROR (gdk-pixbuf no puede leer PNG)"
+        }
+    );
+    println!(
+        "  Tipos de letra: {}",
+        if can_measure_text() {
+            "OK"
+        } else {
+            "ERROR (no se pueden medir textos; revisa fontconfig)"
+        }
+    );
+}
+
+/// ¿Hay un motor de tipos de letra utilizable? Se mide un texto cualquiera
+/// sin mostrar nada en pantalla.
+fn can_measure_text() -> bool {
+    let Ok(surface) = cairo::ImageSurface::create(cairo::Format::ARgb32, 8, 8) else {
+        return false;
+    };
+    let Ok(cr) = cairo::Context::new(&surface) else {
+        return false;
+    };
+    cr.select_font_face("Sans", cairo::FontSlant::Normal, cairo::FontWeight::Normal);
+    cr.set_font_size(12.0);
+    cr.text_extents("Pingushot")
+        .map(|extents| extents.width() > 1.0 && extents.height() > 1.0)
+        .unwrap_or(false)
 }
 
 #[cfg(all(test, unix, not(target_os = "macos")))]

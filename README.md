@@ -37,13 +37,15 @@ sudo apt install pingushot wl-clipboard
 
 ### macOS (.dmg)
 
-Descarga el `.dmg` desde [Releases](https://github.com/Maalfer/pingushot/releases), ábrelo y arrastra Pingushot a Aplicaciones.
+Descarga el `.dmg` desde [Releases](https://github.com/Maalfer/pingushot/releases), ábrelo y arrastra Pingushot a Aplicaciones. La app incluye sus propias librerías (GTK): no hace falta instalar nada más.
 
-### Windows (.exe / .zip)
+> La app no está firmada con una cuenta de desarrollador de Apple. La primera vez, ábrela con clic derecho → **Abrir** (o ejecuta `xattr -d com.apple.quarantine /Applications/Pingushot.app`). Pedirá el permiso de *Grabación de pantalla*.
 
-Descarga el `.zip` desde [Releases](https://github.com/Maalfer/pingushot/releases), extráelo y ejecuta `pingushot.exe`.
+### Windows (.zip)
 
-> Nota: Pingushot está diseñado principalmente para Linux Wayland. Los paquetes de macOS/Windows se generan automáticamente por CI.
+Descarga el `.zip` desde [Releases](https://github.com/Maalfer/pingushot/releases), **extrae todo su contenido en una carpeta** (el ejecutable necesita las DLL de GTK que van a su lado) y ejecuta `pingushot.exe`.
+
+> Nota: Pingushot está diseñado principalmente para Linux Wayland. En macOS y Windows se puede usar el editor sobre imágenes existentes (`pingushot edit imagen.png`); la captura de pantalla solo está disponible en Linux y macOS. Los paquetes se generan automáticamente por CI.
 
 ## Desde código fuente
 

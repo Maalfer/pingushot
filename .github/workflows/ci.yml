@@ -31,3 +31,34 @@ jobs:
 
       - name: Tests
         run: cargo test
+
+  # Windows y macOS solo se compilan en los releases. Este trabajo revisa en
+  # cada push que su código (los caminos `cfg(windows)` y `cfg(target_os =
+  # "macos")`) compila y pasa clippy, sin necesidad de compilarlos por completo.
+  check-cross:
+    name: Clippy para Windows y macOS
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            libgtk-3-dev libcairo2-dev libgdk-pixbuf2.0-dev \
+            pkg-config libdbus-1-dev
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+          targets: x86_64-pc-windows-msvc, aarch64-apple-darwin
+
+      - name: Clippy (solo comprobación, sin enlazar)
+        # Los build scripts de los bindings de GTK consultan pkg-config con las
+        # librerías del runner; basta para generar los bindings de cada target.
+        run: |
+          for target in x86_64-pc-windows-msvc aarch64-apple-darwin; do
+            echo "=== $target ==="
+            PKG_CONFIG_ALLOW_CROSS=1 cargo clippy --target "$target" -- -D warnings
+          done

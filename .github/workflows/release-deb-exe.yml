@@ -29,9 +29,12 @@ jobs:
         run: cargo build --release
 
       - name: Prepare package
+        # Etiqueta «vN» → «N»; en una ejecución manual, la versión de Cargo.toml.
         run: |
           VERSION="${GITHUB_REF_NAME#v}"
-          if [ -z "$VERSION" ] || [ "$VERSION" = "$GITHUB_REF_NAME" ]; then VERSION="0.2.4"; fi
+          if [ -z "$VERSION" ] || [ "$VERSION" = "$GITHUB_REF_NAME" ]; then
+            VERSION="$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)"
+          fi
           mkdir -p pkg/deb/DEBIAN
           mkdir -p pkg/deb/usr/bin
           mkdir -p pkg/deb/usr/share/applications
@@ -87,14 +90,24 @@ jobs:
       - name: Build release
         run: cargo build --release
 
-      - name: Package EXE
+      - name: Package (runtime de GTK incluido) y prueba de arranque
+        # El ZIP lleva el ejecutable junto a las DLL de GTK: sin ellas no
+        # arranca en un equipo que no tenga GTK instalado. El script comprueba
+        # además que el paquete inicia sin MSYS2 en el PATH.
+        run: |
+          bash packaging/windows-bundle.sh dist/pingushot target/release/pingushot.exe
+          VERSION="${GITHUB_REF_NAME#v}"
+          if [ -z "$VERSION" ] || [ "$VERSION" = "$GITHUB_REF_NAME" ]; then
+            VERSION="$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)"
+          fi
+          echo "PINGUSHOT_VERSION=$VERSION" >> "$GITHUB_ENV"
+
+      - name: Create ZIP
         shell: pwsh
         run: |
-          $version = $env:GITHUB_REF_NAME -replace '^v',''
-          if (-not $version -or $version -eq $env:GITHUB_REF_NAME) { $version = '0.2.0' }
+          $version = $env:PINGUSHOT_VERSION
           New-Item -ItemType Directory -Force -Path dist | Out-Null
-          Copy-Item target/release/pingushot.exe dist/pingushot.exe
-          Compress-Archive -Path dist/pingushot.exe -DestinationPath "pingushot_${version}_windows_x64.zip" -Force
+          Compress-Archive -Path dist/pingushot -DestinationPath "pingushot_${version}_windows_x64.zip" -Force
 
       - name: Upload EXE artifact
         uses: actions/upload-artifact@v4

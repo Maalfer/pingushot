@@ -12,6 +12,49 @@ use anyhow::Result;
 use clap::{Parser, ValueEnum};
 use std::path::PathBuf;
 
+/// Windows y macOS: la app se distribuye con sus propias librerías y recursos
+/// (GTK, esquemas, configuración de tipos de letra). Se localizan respecto al
+/// ejecutable y se indican por variables de entorno antes de iniciar GTK.
+/// En Linux se usan los del sistema y no hay nada que hacer.
+#[cfg(any(windows, target_os = "macos"))]
+fn setup_bundle_env() {
+    let Ok(exe) = std::env::current_exe() else {
+        return;
+    };
+    let Some(exe_dir) = exe.parent() else {
+        return;
+    };
+    // Windows: <paquete>/bin/pingushot.exe → recursos en <paquete>/
+    // macOS:   Pingushot.app/Contents/MacOS/pingushot → recursos en Contents/Resources
+    let mac_resources = exe_dir.parent().map(|p| p.join("Resources"));
+    let root = [Some(exe_dir.to_path_buf()), mac_resources]
+        .into_iter()
+        .flatten()
+        .find(|dir| {
+            dir.join("share/glib-2.0/schemas/gschemas.compiled")
+                .is_file()
+        });
+
+    let Some(root) = root else {
+        return;
+    };
+    for (var, relative) in [
+        ("FONTCONFIG_PATH", "etc/fonts"),
+        ("GSETTINGS_SCHEMA_DIR", "share/glib-2.0/schemas"),
+        ("XDG_DATA_DIRS", "share"),
+        ("GTK_DATA_DIRS", "share"),
+        ("GTK_EXE_PREFIX", ""),
+    ] {
+        let path = root.join(relative);
+        if path.is_dir() && std::env::var_os(var).is_none() {
+            std::env::set_var(var, path);
+        }
+    }
+}
+
+#[cfg(not(any(windows, target_os = "macos")))]
+fn setup_bundle_env() {}
+
 #[derive(Parser, Debug)]
 #[command(
     name = "pingushot",
@@ -103,6 +146,7 @@ enum CaptureMode {
 
 #[tokio::main]
 async fn main() -> Result<()> {
+    setup_bundle_env();
     let cli = Cli::parse();
 
     // Sin subcomando (o `tray` en Linux): la app queda residente en la

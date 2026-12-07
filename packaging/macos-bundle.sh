@@ -46,11 +46,14 @@ bundle_dylibs "$MACOS/pingushot"
 # ── Recursos ─────────────────────────────────────────────────────────────────
 # Esquemas de GSettings: GTK los busca respecto a las librerías, lo que fuera
 # de Homebrew no funciona; el ejecutable apunta a esta copia al arrancar
-# (ver `setup_bundle_env` en src/main.rs).
-GLIB_PREFIX="$(brew --prefix glib)"
-mkdir -p "$RESOURCES/share/glib-2.0/schemas"
-cp "$GLIB_PREFIX/share/glib-2.0/schemas/gschemas.compiled" \
-  "$RESOURCES/share/glib-2.0/schemas/"
+# (ver `setup_bundle_env` en src/main.rs). Se compilan a partir de los XML que
+# instalan las fórmulas: Homebrew no guarda una copia compilada dentro del
+# prefijo de glib, sino en el prefijo global.
+SCHEMAS_SRC="$(brew --prefix)/share/glib-2.0/schemas"
+SCHEMAS="$RESOURCES/share/glib-2.0/schemas"
+mkdir -p "$SCHEMAS"
+cp "$SCHEMAS_SRC"/*.gschema.xml "$SCHEMAS/"
+glib-compile-schemas "$SCHEMAS"
 
 if [ -f "$(brew --prefix fontconfig 2>/dev/null || true)/etc/fonts/fonts.conf" ]; then
   mkdir -p "$RESOURCES/etc"

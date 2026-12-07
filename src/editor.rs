@@ -503,13 +503,22 @@ fn build_editor(
 ) -> Result<Rc<Editor>> {
     install_css();
 
-    // Tamaño inicial ajustado a la imagen y a la pantalla disponible, para
-    // evitar espacio vacío innecesario.
-    let (scr_w, scr_h) = screen_size();
-    window.set_default_size(
-        (base.width() + CHROME_WIDTH).clamp(MIN_WIDTH, (scr_w - 32).max(MIN_WIDTH)),
-        (base.height() + CHROME_HEIGHT).clamp(MIN_HEIGHT, (scr_h - 32).max(MIN_HEIGHT)),
-    );
+    // Tamaño inicial: ~3/4 del escritorio (o el de la imagen si es menor).
+    // La imagen viene en píxeles físicos y la pantalla se mide en puntos
+    // lógicos: en HiDPI (Retina) los píxeles de la imagen son el doble de
+    // los puntos, y pedirlos tal cual abría una ventana del doble de la
+    // pantalla. Se divide por el factor de escala del monitor.
+    let (scr_w, scr_h, scale) = screen_size();
+    let img_w = ((base.width() as f64) / scale.max(1.0)).round() as i32;
+    let img_h = ((base.height() as f64) / scale.max(1.0)).round() as i32;
+    let default_w = (img_w + CHROME_WIDTH).clamp(MIN_WIDTH, (scr_w * 3 / 4 - 24).max(MIN_WIDTH));
+    let default_h =
+        (img_h + CHROME_HEIGHT).clamp(MIN_HEIGHT, (scr_h * 3 / 4 - 24).max(MIN_HEIGHT));
+    window.set_default_size(default_w, default_h);
+    // El lienzo ocupa exactamente el área visible (sin barras al abrir); si
+    // la imagen es menor, se queda a su tamaño natural.
+    let canvas_w = default_w.saturating_sub(24).min(img_w).max(320);
+    let canvas_h = default_h.saturating_sub(24).min(img_h).max(240);
 
     // ── Barra de título: historial a la izquierda, acciones a la derecha ──
     let header = gtk::HeaderBar::new();
@@ -611,18 +620,7 @@ fn build_editor(
 
     // ── Lienzo ──
     let canvas = DrawingArea::new();
-    {
-        // La captura viene en píxeles físicos y las ventanas se miden en
-        // puntos lógicos; en pantallas HiDPI (Retina) los píxeles de la
-        // imagen son el doble de los puntos de pantalla, así que pedir el
-        // tamaño de la imagen tal cual abre una ventana más grande que el
-        // escritorio. Se limita el lienzo al área útil del monitor y el
-        // resto de la captura se recorre con las barras del ScrolledWindow.
-        let (max_w, max_h) = workarea_size();
-        let canvas_w = base.width().min((max_w - 64).max(320));
-        let canvas_h = base.height().min((max_h - 200).max(240));
-        canvas.set_size_request(canvas_w, canvas_h);
-    }
+    canvas.set_size_request(canvas_w, canvas_h);
     canvas.set_can_focus(true);
     canvas.add_events(
         gdk::EventMask::BUTTON_PRESS_MASK
@@ -757,16 +755,17 @@ fn anchor_to_window<T: 'static>(window: &gtk::Window, valor: &Rc<T>) {
 /// Tamaño útil del monitor principal en puntos lógicos (los que GTK usa
 /// para ventanas), dejando aire para la barra de menús y el dock. En
 /// pantallas HiDPI difiere de los píxeles físicos de la captura.
-fn workarea_size() -> (i32, i32) {
+fn screen_size() -> (i32, i32, f64) {
     let display = gdk::Display::default();
     let monitor = display
         .as_ref()
         .and_then(|d| d.primary_monitor())
         .or_else(|| display.as_ref().and_then(|d| d.monitor(0)));
-    if let Some(g) = monitor.as_ref().map(|m| m.geometry()) {
-        return (g.width(), g.height());
+    if let Some(m) = monitor.as_ref() {
+        let g = m.geometry();
+        return (g.width(), g.height(), m.scale_factor() as f64);
     }
-    (1280, 800)
+    (1280, 800, 1.0)
 }
 
 /// Escenario del test de regresión de vida del editor (subcomando interno
@@ -849,16 +848,6 @@ fn install_css() {
         ),
         Err(e) => eprintln!("Aviso: hoja de estilos del editor no válida: {e}"),
     }
-}
-
-fn screen_size() -> (i32, i32) {
-    gdk::Display::default()
-        .and_then(|d| d.primary_monitor())
-        .map(|m| {
-            let g = m.geometry();
-            (g.width(), g.height())
-        })
-        .unwrap_or((1920, 1080))
 }
 
 /// Segundo título de la ventana: el nombre del archivo que se edita.

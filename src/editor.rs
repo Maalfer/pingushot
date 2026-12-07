@@ -327,6 +327,11 @@ struct State {
     move_last: (f64, f64),
     output_path: PathBuf,
     text_entry: Option<(f64, f64)>,
+    /// Escala del lienzo respecto a la imagen: <1 en pantallas pequeñas
+    /// para que la captura entera sea visible (zoom-para-caber). Las
+    /// anotaciones se guardan en coordenadas de imagen; el dibujo y los
+    /// eventos las convierten.
+    zoom: f64,
 }
 
 impl State {
@@ -347,6 +352,7 @@ impl State {
             move_last: (0.0, 0.0),
             output_path,
             text_entry: None,
+            zoom: 1.0,
         }
     }
 
@@ -515,10 +521,6 @@ fn build_editor(
     let default_h =
         (img_h + CHROME_HEIGHT).clamp(MIN_HEIGHT, (scr_h * 3 / 4 - 24).max(MIN_HEIGHT));
     window.set_default_size(default_w, default_h);
-    // El lienzo ocupa exactamente el área visible (sin barras al abrir); si
-    // la imagen es menor, se queda a su tamaño natural.
-    let canvas_w = default_w.saturating_sub(24).min(img_w).max(320);
-    let canvas_h = default_h.saturating_sub(24).min(img_h).max(240);
 
     // ── Barra de título: historial a la izquierda, acciones a la derecha ──
     let header = gtk::HeaderBar::new();
@@ -620,7 +622,17 @@ fn build_editor(
 
     // ── Lienzo ──
     let canvas = DrawingArea::new();
-    canvas.set_size_request(canvas_w, canvas_h);
+    // El lienzo se ajusta para que la captura ENTERA sea visible: si la
+    // imagen no cabe en el área de la ventana, se escala hacia abajo
+    // (zoom-para-caber, como Shottr) en vez de dejarla cortada tras las
+    // barras de scroll. Imágenes pequeñas quedan a tamaño natural (1:1).
+    let zoom = (((default_w - 24) as f64) / (img_w as f64))
+        .min(((default_h - 24) as f64) / (img_h as f64))
+        .min(1.0);
+    canvas.set_size_request(
+        ((img_w as f64) * zoom).round() as i32,
+        ((img_h as f64) * zoom).round() as i32,
+    );
     canvas.set_can_focus(true);
     canvas.add_events(
         gdk::EventMask::BUTTON_PRESS_MASK
@@ -726,6 +738,8 @@ fn build_editor(
     btn_cancel.connect_clicked(on_click(&editor, Editor::cancel));
     wire(&editor);
     anchor_to_window(window, &editor);
+    // Escala del lienzo calculada arriba (zoom-para-caber).
+    editor.state.borrow_mut().zoom = zoom;
 
     // Herramienta inicial. Al marcarse el botón de radio se sincroniza el
     // resto de la interfaz.
@@ -1193,15 +1207,20 @@ impl Editor {
     /// Muestra el campo de texto en el punto pulsado.
     fn show_text_entry(&self, x: f64, y: f64) {
         let entry = &self.ui.text_entry;
-        let (width, height) = {
+        // x, y llegan en coordenadas de imagen; el campo vive en el overlay
+        // del lienzo (coordenadas de lienzo): escalar y limitar al lienzo.
+        let (zoom, canvas_w, canvas_h) = {
             let st = self.state.borrow();
-            (f64::from(st.base.width()), f64::from(st.base.height()))
+            (
+                st.zoom,
+                f64::from(self.ui.canvas.allocated_width()),
+                f64::from(self.ui.canvas.allocated_height()),
+            )
         };
-        // Que el campo no salga del lienzo cuando se pulsa cerca del borde.
-        let entry_w = f64::from(entry.allocated_width()).max(180.0).min(width);
-        let entry_h = f64::from(entry.allocated_height()).max(34.0).min(height);
-        let left = x.min((width - entry_w - 4.0).max(0.0));
-        let top = y.min((height - entry_h - 4.0).max(0.0));
+        let entry_w = f64::from(entry.allocated_width()).max(180.0).min(canvas_w);
+        let entry_h = f64::from(entry.allocated_height()).max(34.0).min(canvas_h);
+        let left = (x * zoom).min((canvas_w - entry_w - 4.0).max(0.0));
+        let top = (y * zoom).min((canvas_h - entry_h - 4.0).max(0.0));
         entry.set_text("");
         entry.set_margin_start(left as i32);
         entry.set_margin_top(top as i32);
@@ -1418,7 +1437,7 @@ fn wire(editor: &Rc<Editor>) {
             if let Some(editor) = weak.upgrade() {
                 {
                     let st = editor.state.borrow();
-                    draw_all(cr, &st);
+                    draw_all(cr, &st, st.zoom);
                 }
                 // Anillo de foco cuando se navega con el teclado.
                 if widget.has_visible_focus() {
@@ -1441,7 +1460,8 @@ fn wire(editor: &Rc<Editor>) {
             .connect_button_press_event(move |_, ev| match weak.upgrade() {
                 Some(editor) => {
                     let (x, y) = ev.position();
-                    editor.on_canvas_press(x, y)
+                    let z = editor.state.borrow().zoom;
+                    editor.on_canvas_press(x / z, y / z)
                 }
                 None => glib::Propagation::Proceed,
             });
@@ -1451,7 +1471,8 @@ fn wire(editor: &Rc<Editor>) {
         ui.canvas.connect_motion_notify_event(move |_, ev| {
             if let Some(editor) = weak.upgrade() {
                 let (x, y) = ev.position();
-                editor.on_canvas_motion(x, y);
+                let z = editor.state.borrow().zoom;
+                editor.on_canvas_motion(x / z, y / z);
             }
             glib::Propagation::Proceed
         });
@@ -1461,7 +1482,8 @@ fn wire(editor: &Rc<Editor>) {
         ui.canvas.connect_button_release_event(move |_, ev| {
             if let Some(editor) = weak.upgrade() {
                 let (x, y) = ev.position();
-                editor.on_canvas_release(x, y);
+                let z = editor.state.borrow().zoom;
+                editor.on_canvas_release(x / z, y / z);
             }
             glib::Propagation::Proceed
         });
@@ -1549,7 +1571,11 @@ fn is_meaningful(ann: &Annotation) -> bool {
     }
 }
 
-fn draw_all(cr: &CairoContext, st: &State) {
+fn draw_all(cr: &CairoContext, st: &State, zoom: f64) {
+    // Todo se dibuja en coordenadas de imagen bajo la escala del lienzo:
+    // con zoom < 1 la captura entera cabe en el área visible.
+    cr.save().ok();
+    cr.scale(zoom, zoom);
     // Fondo/imagen base
     cr.set_source_pixbuf(&st.base, 0.0, 0.0);
     let _ = cr.paint();
@@ -1565,6 +1591,7 @@ fn draw_all(cr: &CairoContext, st: &State) {
             draw_selection_box(cr, ann);
         }
     }
+    cr.restore().ok();
 }
 
 // Caja discontinua alrededor de la anotación seleccionada
@@ -1926,7 +1953,8 @@ fn render_to_pixbuf(st: &State) -> Result<Pixbuf> {
     let surface = cairo::ImageSurface::create(cairo::Format::ARgb32, width, height)
         .context("No se pudo crear la superficie de renderizado")?;
     let cr = CairoContext::new(&surface).context("No se pudo crear el contexto de Cairo")?;
-    draw_all(&cr, st);
+    // Render a resolución completa: ignorar el zoom del lienzo.
+    draw_all(&cr, st, 1.0);
     drop(cr);
 
     Ok(surface_to_pixbuf(surface))

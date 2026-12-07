@@ -26,20 +26,24 @@ strip "$EXE"
 cp "$EXE" "$DEST/bin/pingushot.exe"
 
 # Copia, de forma recursiva y una sola vez cada una, las DLL de MSYS2 de las
-# que depende un binario. Las DLL de Windows no se copian: las aporta el sistema.
+# que depende un binario. Se lee la tabla de importación (objdump) y cada DLL se
+# resuelve por su nombre en bin/ del prefijo; las DLL de Windows (KERNEL32,
+# api-ms-*, …) no están ahí y se omiten: las aporta el sistema.
 copy_deps() {
-  local file lib seen=' ' queue=("$1")
+  local file dll src seen=' ' queue=("$1")
   while [ ${#queue[@]} -gt 0 ]; do
     file="${queue[0]}"
     queue=("${queue[@]:1}")
-    # ldd → «libgtk-3-0.dll => /mingw64/bin/libgtk-3-0.dll (0x…)»
-    while read -r lib; do
-      [ -n "$lib" ] || continue
-      case "$seen" in *" $lib "*) continue ;; esac
-      seen="$seen$lib "
-      cp -n "$lib" "$DEST/bin/"
-      queue+=("$lib")
-    done < <(ldd "$file" | sed -n "s|^[^ ]*=> \($PREFIX/[^ ]*\) (0x.*|\1|p")
+    # objdump -p → «DLL Name: libgtk-3-0.dll»
+    while read -r dll; do
+      [ -n "$dll" ] || continue
+      case "$seen" in *" $dll "*) continue ;; esac
+      seen="$seen$dll "
+      src="$PREFIX/bin/$dll"
+      [ -f "$src" ] || continue
+      cp -n "$src" "$DEST/bin/"
+      queue+=("$src")
+    done < <(objdump -p "$file" | sed -n 's/^ *DLL Name: *//p')
   done
 }
 copy_deps "$DEST/bin/pingushot.exe"

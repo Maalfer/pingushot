@@ -8,7 +8,7 @@ Capturador de pantalla para Wayland (GNOME, COSMIC, KDE Plasma), estilo Flamesho
 
 - Captura vía `xdg-desktop-portal`
 - Selector de región propio
-- Editor de anotaciones (flecha, rectángulo, elipse, línea, lápiz, texto, blur)
+- Editor de anotaciones (flecha, rectángulo, elipse, línea, lápiz, marcador, texto, pixelado), accesible desde el teclado y con lectores de pantalla
 - Bandeja del sistema, guardar/copiar al portapapeles
 
 > **Dependencias en tiempo de ejecución:** `xdg-desktop-portal` (viene con el escritorio) y, para copiar al portapapeles, `wl-clipboard` (`wl-copy`/`wl-paste`). Sin `wl-clipboard` la app funciona igual —capturas, editor y guardado— pero la copia al portapapeles usa un fallback GTK que solo es fiable en algunos compositores. En Debian/Ubuntu: `sudo apt install wl-clipboard`.
@@ -67,8 +67,22 @@ pingushot                 # modo bandeja
 pingushot capture         # captura con selector de región + editor
 pingushot capture --mode fullscreen
 pingushot edit imagen.png
-pingushot doctor
+pingushot doctor          # diagnóstico del entorno (portal, portapapeles, GTK…)
 ```
+
+## Editor: teclado y accesibilidad
+
+| Tecla | Acción |
+| --- | --- |
+| `1`–`9` | Elegir herramienta |
+| `Tab` / `Shift+Tab` | Con *Seleccionar y mover*: recorrer las anotaciones (el lienzo debe tener el foco) |
+| `Flechas` / `Shift+Flechas` | Mover la anotación seleccionada 1 px / 10 px |
+| `Supr` | Eliminar la anotación seleccionada (se puede deshacer) |
+| `Ctrl+Z` / `Ctrl+Shift+Z` o `Ctrl+Y` | Deshacer / rehacer |
+| `Ctrl+C`, `Ctrl+S`, `Esc` | Copiar, guardar, cancelar |
+| `Alt` + letra subrayada | Activar botones de la barra de título |
+
+Todos los botones llevan nombre accesible, la herramienta activa se anuncia como seleccionada y los iconos siguen el color del tema (claro u oscuro). Mientras se escribe en un campo (grosor o texto), las teclas van al campo, como en cualquier aplicación.
 
 ## Licencia
 

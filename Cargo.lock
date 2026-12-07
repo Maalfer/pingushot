@@ -1071,6 +1071,7 @@ version = "0.2.1796640627"
 dependencies = [
  "anyhow",
  "ashpd",
+ "atk",
  "cairo-rs",
  "chrono",
  "clap",

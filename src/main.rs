@@ -1,6 +1,7 @@
 mod capture;
 mod editor;
 mod flow;
+mod icons;
 mod logo;
 mod selector;
 // La bandeja SNI (D-Bus) solo existe en Linux; en macOS/Windows se omite.

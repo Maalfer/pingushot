@@ -11,7 +11,18 @@ permissions:
 
 jobs:
   build-dmg:
-    runs-on: macos-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # macos-14 es Apple Silicon (arm64); macos-13 es Intel (x86_64)
+          - runner: macos-14
+            arch: arm64
+            suffix: mac_arm64
+          - runner: macos-13
+            arch: x86_64
+            suffix: mac_x64
+    runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@v4
 
@@ -22,17 +33,22 @@ jobs:
 
       - name: Install Rust
         uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.arch }}-apple-darwin
 
       - name: Build release
-        run: cargo build --release
+        run: cargo build --release --target ${{ matrix.arch }}-apple-darwin
 
       - name: Create app bundle
         run: |
           VERSION="${GITHUB_REF_NAME#v}"
-          if [ -z "$VERSION" ] || [ "$VERSION" = "$GITHUB_REF_NAME" ]; then VERSION="0.2.0"; fi
+          if [ -z "$VERSION" ] || [ "$VERSION" = "$GITHUB_REF_NAME" ]; then
+            VERSION=$(grep -m1 '^version' Cargo.toml | cut -d'"' -f2)
+          fi
+          BIN="target/${{ matrix.arch }}-apple-darwin/release/pingushot"
           APP="dist/Pingushot.app"
           mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
-          cp target/release/pingushot "$APP/Contents/MacOS/pingushot"
+          cp "$BIN" "$APP/Contents/MacOS/pingushot"
           cp assets/icon.png "$APP/Contents/Resources/pingushot.png"
           cat > "$APP/Contents/Info.plist" <<EOF
           <?xml version="1.0" encoding="UTF-8"?>
@@ -46,6 +62,9 @@ jobs:
             <key>CFBundleShortVersionString</key><string>${VERSION}</string>
             <key>CFBundleExecutable</key><string>pingushot</string>
             <key>CFBundlePackageType</key><string>APPL</string>
+            <key>CFBundleIconFile</key><string>pingushot</string>
+            <key>LSMinimumSystemVersion</key><string>11.0</string>
+            <key>NSHighResolutionCapable</key><true/>
           </dict>
           </plist>
           EOF
@@ -55,13 +74,13 @@ jobs:
             --volname "Pingushot" \
             --window-size 500 300 \
             --app-drop-link 350 150 \
-            "pingushot_${VERSION}_mac.dmg" \
-            dmgroot || hdiutil create -volname "Pingushot" -srcfolder dmgroot -ov -format UDZO "pingushot_${VERSION}_mac.dmg"
+            "pingushot_${VERSION}_${{ matrix.suffix }}.dmg" \
+            dmgroot || hdiutil create -volname "Pingushot" -srcfolder dmgroot -ov -format UDZO "pingushot_${VERSION}_${{ matrix.suffix }}.dmg"
 
       - name: Upload DMG artifact
         uses: actions/upload-artifact@v4
         with:
-          name: pingushot-dmg
+          name: pingushot-dmg-${{ matrix.suffix }}
           path: "*.dmg"
 
       - name: Upload to release

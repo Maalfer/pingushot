@@ -1,33 +1,75 @@
 use anyhow::{Context, Result};
 use std::path::{Path, PathBuf};
 
-use crate::{capture, editor, selector};
+use crate::{capture, editor};
+#[cfg(not(target_os = "macos"))]
+use crate::selector;
 
-/// Modo `region`: captura completa vía portal y recorte con el selector propio.
+/// Modo `region`: captura completa y recorte con selector.
+/// - Linux/Wayland: portal captura todo + overlay propio estilo Flameshot.
+/// - macOS: `screencapture -i` (selector nativo de macOS).
 /// Devuelve None si el usuario cancela la selección.
 pub async fn capture_region(output_dir: Option<&Path>) -> Result<Option<PathBuf>> {
-    let raw_path = capture::capture_raw_fullscreen()
-        .await
-        .context("No se pudo capturar la pantalla completa")?;
+    #[cfg(target_os = "macos")]
+    {
+        return capture_region_macos(output_dir);
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        let raw_path = capture::capture_raw_fullscreen()
+            .await
+            .context("No se pudo capturar la pantalla completa")?;
 
-    let sel_path = std::env::temp_dir().join(format!(
+        let sel_path = std::env::temp_dir().join(format!(
+            "pingushot-sel-{}-{}.png",
+            std::process::id(),
+            chrono::Local::now().format("%Y%m%d-%H%M%S")
+        ));
+
+        let accepted = selector::run_selector(&raw_path, &sel_path)
+            .context("No se pudo ejecutar el selector de región")?;
+
+        let _ = std::fs::remove_file(&raw_path);
+
+        if !accepted {
+            let _ = std::fs::remove_file(&sel_path);
+            return Ok(None);
+        }
+
+        let final_path = capture::save_temp_as(&sel_path, output_dir)?;
+        let _ = std::fs::remove_file(&sel_path);
+        Ok(Some(final_path))
+    }
+}
+
+/// macOS: `screencapture -i` muestra el selector nativo (región, ventana
+/// con barra espaciadora, pantalla completa con Ctrl). Devuelve None si
+/// el usuario cancela.
+#[cfg(target_os = "macos")]
+fn capture_region_macos(output_dir: Option<&Path>) -> Result<Option<PathBuf>> {
+    use std::process::Command;
+
+    let tmp = std::env::temp_dir().join(format!(
         "pingushot-sel-{}-{}.png",
         std::process::id(),
         chrono::Local::now().format("%Y%m%d-%H%M%S")
     ));
 
-    let accepted = selector::run_selector(&raw_path, &sel_path)
-        .context("No se pudo ejecutar el selector de región")?;
+    let status = Command::new("screencapture")
+        .args(["-i", "-x"])
+        .arg(&tmp)
+        .status();
 
-    let _ = std::fs::remove_file(&raw_path);
+    let ok = matches!(status, Ok(s) if s.success())
+        && tmp.metadata().map(|m| m.len() > 0).unwrap_or(false);
 
-    if !accepted {
-        let _ = std::fs::remove_file(&sel_path);
+    if !ok {
+        let _ = std::fs::remove_file(&tmp);
         return Ok(None);
     }
 
-    let final_path = capture::save_temp_as(&sel_path, output_dir)?;
-    let _ = std::fs::remove_file(&sel_path);
+    let final_path = capture::save_temp_as(&tmp, output_dir)?;
+    let _ = std::fs::remove_file(&tmp);
     Ok(Some(final_path))
 }
 

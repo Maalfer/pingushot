@@ -6,6 +6,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
+#[cfg(not(target_os = "macos"))]
 async fn request_uri(interactive: bool) -> Result<String> {
     // Usa xdg-desktop-portal (funciona bien en GNOME, KDE Plasma y COSMIC)
     let response = Screenshot::request()
@@ -21,6 +22,7 @@ async fn request_uri(interactive: bool) -> Result<String> {
 }
 
 /// Copia el resultado del portal (file:// o clipboard://) a `dest_path`.
+#[cfg(not(target_os = "macos"))]
 fn materialize_capture(uri: &str, dest_path: &Path) -> Result<()> {
     if let Some(src_path) = uri_to_path(uri) {
         // El portal devolvió un archivo temporal; lo copiamos a destino.
@@ -54,10 +56,42 @@ fn temp_path(prefix: &str) -> PathBuf {
 /// Devuelve la ruta de un archivo temporal con la captura cruda
 /// (todas las pantallas según lo que devuelva el portal).
 pub async fn capture_raw_fullscreen() -> Result<PathBuf> {
-    let uri = request_uri(false).await?;
-    let dest_path = temp_path("raw");
-    materialize_capture(&uri, &dest_path)?;
-    Ok(dest_path)
+    #[cfg(target_os = "macos")]
+    {
+        let dest_path = temp_path("raw");
+        screencapture(&["-x"], &dest_path)?;
+        return Ok(dest_path);
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        let uri = request_uri(false).await?;
+        let dest_path = temp_path("raw");
+        materialize_capture(&uri, &dest_path)?;
+        Ok(dest_path)
+    }
+}
+
+/// En macOS no existe xdg-desktop-portal: se usa `screencapture`.
+/// `-i` activa el selector interactivo nativo de macOS.
+#[cfg(target_os = "macos")]
+fn screencapture(extra_args: &[&str], dest: &Path) -> Result<()> {
+    let status = Command::new("screencapture")
+        .args(extra_args)
+        .arg("-x")
+        .arg(dest)
+        .status()
+        .context("No se pudo ejecutar 'screencapture'")?;
+    let nonempty = dest
+        .metadata()
+        .map(|m| m.len() > 0)
+        .unwrap_or(false);
+    if !status.success() || !nonempty {
+        let _ = fs::remove_file(dest);
+        return Err(anyhow!(
+            "screencapture no produjo imagen (¿captura cancelada o falta el permiso de Grabación de Pantalla en Ajustes del Sistema?)"
+        ));
+    }
+    Ok(())
 }
 
 /// Copia un archivo temporal (p. ej. la selección del selector) al
@@ -80,18 +114,28 @@ pub fn save_temp_as(src: &Path, output_dir: Option<&Path>) -> Result<PathBuf> {
 }
 
 pub async fn capture_screenshot(interactive: bool, output_dir: Option<&Path>) -> Result<PathBuf> {
-    let uri = request_uri(interactive).await?;
     let dest_dir = resolve_output_dir(output_dir)?;
     fs::create_dir_all(&dest_dir)
         .with_context(|| format!("No se pudo crear el directorio: {}", dest_dir.display()))?;
 
     let filename = format!("pingushot-{}.png", Local::now().format("%Y-%m-%d_%H-%M-%S"));
     let dest_path = dest_dir.join(filename);
-    materialize_capture(&uri, &dest_path)?;
 
-    Ok(dest_path)
+    #[cfg(target_os = "macos")]
+    {
+        let args: &[&str] = if interactive { &["-i"] } else { &[] };
+        screencapture(args, &dest_path)?;
+        return Ok(dest_path);
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        let uri = request_uri(interactive).await?;
+        materialize_capture(&uri, &dest_path)?;
+        Ok(dest_path)
+    }
 }
 
+#[cfg(not(target_os = "macos"))]
 fn save_from_clipboard(dest_path: &Path) -> Result<()> {
     // Intento 1: wl-paste (Wayland)
     let wl = Command::new("wl-paste")
@@ -135,6 +179,7 @@ fn save_from_clipboard(dest_path: &Path) -> Result<()> {
     ))
 }
 
+#[cfg(not(target_os = "macos"))]
 fn uri_to_path(uri: &str) -> Option<PathBuf> {
     let raw = uri.strip_prefix("file://")?;
     // Decodificación mínima de percent-encoding para rutas comunes.
@@ -142,6 +187,7 @@ fn uri_to_path(uri: &str) -> Option<PathBuf> {
     Some(PathBuf::from(decoded))
 }
 
+#[cfg(not(target_os = "macos"))]
 fn percent_decode(input: &str) -> String {
     let bytes = input.as_bytes();
     let mut out: Vec<u8> = Vec::with_capacity(bytes.len());
@@ -160,6 +206,7 @@ fn percent_decode(input: &str) -> String {
     String::from_utf8_lossy(&out).into_owned()
 }
 
+#[cfg(not(target_os = "macos"))]
 fn hex_val(b: u8) -> Option<u8> {
     match b {
         b'0'..=b'9' => Some(b - b'0'),
@@ -182,6 +229,27 @@ pub fn resolve_output_dir(output_dir: Option<&Path>) -> Result<PathBuf> {
 }
 
 pub fn copy_to_clipboard(path: &Path, delete_after_load: bool) -> Result<()> {
+    // En macOS el portapapeles nativo se accede vía osascript + NSPasteboard.
+    #[cfg(target_os = "macos")]
+    {
+        let escaped = path.display().to_string().replace('"', "\\\"");
+        let script = format!(
+            "set png_data to read (POSIX file \"{escaped}\") as «class PNGf»\nset the clipboard to png_data"
+        );
+        if Command::new("osascript")
+            .arg("-e")
+            .arg(&script)
+            .status()
+            .map(|s| s.success())
+            .unwrap_or(false)
+        {
+            if delete_after_load {
+                let _ = fs::remove_file(path);
+            }
+            return Ok(());
+        }
+    }
+
     // En Wayland, wl-copy es la opción más fiable y ampliamente disponible.
     // Copiamos tanto la imagen (para pegar en apps) como texto con la ruta como fallback.
     let status = Command::new("wl-copy")

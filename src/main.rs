@@ -3,6 +3,8 @@ mod editor;
 mod flow;
 mod logo;
 mod selector;
+// La bandeja SNI (D-Bus) solo existe en Linux; en macOS/Windows se omite.
+#[cfg(all(unix, not(target_os = "macos")))]
 mod tray;
 
 use anyhow::Result;
@@ -98,11 +100,22 @@ enum CaptureMode {
 async fn main() -> Result<()> {
     let cli = Cli::parse();
 
-    // Sin subcomando (o `tray`): la app queda residente en la bandeja.
+    // Sin subcomando (o `tray` en Linux): la app queda residente en la
+    // bandeja. En macOS/Windows no hay bandeja: se hace una captura directa.
     // spawn_blocking porque la bandeja usa su propio runtime tokio interno.
     let command = match cli.command {
+        #[cfg(all(unix, not(target_os = "macos")))]
         None | Some(Command::Tray) => {
             return tokio::task::spawn_blocking(tray::run_tray).await?;
+        }
+        #[cfg(any(target_os = "macos", windows))]
+        None => {
+            return run_default_capture().await;
+        }
+        #[cfg(any(target_os = "macos", windows))]
+        Some(Command::Tray) => {
+            eprintln!("El modo bandeja solo está disponible en Linux (Wayland).");
+            return Ok(());
         }
         Some(cmd) => cmd,
     };
@@ -176,6 +189,18 @@ async fn main() -> Result<()> {
         Command::Tray => unreachable!("el modo bandeja se gestiona antes del match"),
     }
 
+    Ok(())
+}
+
+/// En SO sin bandeja, arrancar la app equivale a "tomar captura".
+#[cfg(any(target_os = "macos", windows))]
+async fn run_default_capture() -> Result<()> {
+    match flow::capture_region(None).await? {
+        Some(path) => {
+            flow::finish_capture(&path, false, false);
+        }
+        None => println!("Captura cancelada."),
+    }
     Ok(())
 }
 

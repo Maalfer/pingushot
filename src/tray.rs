@@ -49,6 +49,7 @@ impl Tray for PingushotTray {
         let tx3 = self.tx.clone();
         let tx4 = self.tx.clone();
         let tx5 = self.tx.clone();
+        let tx6 = self.tx.clone();
         vec![
             StandardItem {
                 label: "Tomar captura de pantalla".into(),
@@ -102,7 +103,7 @@ impl Tray for PingushotTray {
                 label: "Salir".into(),
                 icon_name: "application-exit".into(),
                 activate: Box::new(move |_| {
-                    let _ = tx5.send(TrayAction::Quit);
+                    let _ = tx6.send(TrayAction::Quit);
                 }),
                 ..Default::default()
             }
@@ -118,8 +119,6 @@ pub fn run_tray() -> Result<()> {
 
     // Runtime tokio reutilizable para las peticiones al portal (ashpd).
     let rt = tokio::runtime::Runtime::new().context("No se pudo crear el runtime async")?;
-
-    let tray = PingushotTray { tx };
 
     // Atajos globales vía el portal GlobalShortcuts del escritorio
     // (Wayland): el portal registra las combinaciones configuradas y avisa
@@ -252,7 +251,7 @@ async fn portal_atajos(atajos: crate::atajos::Atajos, tx: Sender<TrayAction>) ->
     }
     proxy.bind_shortcuts(&session, &nuevos, None).await?;
 
-    let stream = proxy.receive_activated(&session).await?;
+    let stream = proxy.receive_activated().await?;
     while let Some(ev) = stream.next().await {
         let id = ev.shortcut_id().to_string();
         if let Some(accion) = acciones.get(&id) {

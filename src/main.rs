@@ -252,7 +252,6 @@ async fn main() -> Result<()> {
 }
 
 /// En SO sin bandeja, arrancar la app equivale a "tomar captura".
-#[cfg(any(target_os = "macos", windows))]
 fn default_edited_path(input: &std::path::Path) -> std::path::PathBuf {
     let stem = input
         .file_stem()

@@ -1,0 +1,32 @@
+[package]
+name = "pingushot"
+version = "0.2.1796640627"
+edition = "2021"
+description = "Capturador de pantalla estilo Flameshot enfocado en Wayland (GNOME, COSMIC, KDE Plasma)"
+license = "GPL-3.0-or-later"
+authors = ["Mario Álvarez"]
+
+[dependencies]
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "time"] }
+anyhow = "1"
+chrono = { version = "0.4", default-features = false, features = ["clock"] }
+clap = { version = "4", features = ["derive"] }
+dirs = "5"
+atk = "0.18"
+gtk = { version = "0.18", package = "gtk" }
+gdk = { version = "0.18", package = "gdk" }
+gdk-pixbuf = "0.18"
+cairo-rs = "0.18"
+glib = "0.18"
+libc = "0.2"
+
+# Dependencias solo de Linux: ashpd (xdg-desktop-portal) y ksni (bandeja del
+# sistema). En macOS se usa `screencapture` y la bandeja es NSStatusItem; en
+# Windows la captura no está soportada y la bandeja es Shell_NotifyIcon.
+[target.'cfg(all(unix, not(target_os = "macos")))'.dependencies]
+ashpd = { version = "0.10", features = ["tokio"] }
+ksni = { version = "0.3.8", features = ["blocking"] }
+
+# Bandeja nativa sin dependencias del sistema (macOS y Windows).
+[target.'cfg(any(target_os = "macos", target_os = "windows"))'.dependencies]
+tray-icon = { version = "0.28", default-features = false }

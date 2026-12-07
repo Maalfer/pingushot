@@ -175,7 +175,7 @@ async fn main() -> Result<()> {
         }
         #[cfg(any(target_os = "macos", windows))]
         None | Some(Command::Tray) => {
-            return Ok(tray::run_tray()?);
+            return tray::run_tray();
         }
         Some(cmd) => cmd,
     };

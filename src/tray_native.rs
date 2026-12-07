@@ -172,7 +172,12 @@ fn tray_image() -> tray_icon::Icon {
                 for x in 0..w as usize {
                     let idx = y * rowstride + x * n_ch;
                     let (r, g, b, a) = if n_ch >= 4 {
-                        (pixels[idx], pixels[idx + 1], pixels[idx + 2], pixels[idx + 3])
+                        (
+                            pixels[idx],
+                            pixels[idx + 1],
+                            pixels[idx + 2],
+                            pixels[idx + 3],
+                        )
                     } else {
                         (pixels[idx], pixels[idx + 1], pixels[idx + 2], 255)
                     };

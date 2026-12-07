@@ -17,8 +17,9 @@ TAG="v${VERSION}"
 
 echo "==> Nueva versión: ${VERSION}"
 
-# Actualiza la versión en Cargo.toml (primera línea 'version = "..."')
-sed -i -E "0,/^version = \".*\"/s//version = \"${VERSION}\"/" Cargo.toml
+# Actualiza la versión en Cargo.toml (primera línea 'version = "..."').
+# perl -pi es portable (el `0,/re/` de GNU sed no existe en el BSD sed de macOS).
+perl -pi -E "s/^version = \".*\"/version = \"${VERSION}\"/" Cargo.toml
 
 # Regenera Cargo.lock con la nueva versión del paquete
 grep -q "^version = \"${VERSION}\"" Cargo.toml

@@ -2306,4 +2306,3 @@ mod tests {
     // GTK vive en el subcomando interno `vida-editor`, que corre en el hilo
     // principal del binario; ver `tests/vida_editor.rs`.
 }
-

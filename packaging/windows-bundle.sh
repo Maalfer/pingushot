@@ -43,11 +43,12 @@ copy_deps() {
       [ -f "$src" ] || continue
       cp -n "$src" "$DEST/bin/"
       queue+=("$src")
-    done < <(objdump -p "$file" | sed -n 's/^ *DLL Name: *//p')
+    done < <(objdump -p "$file" | sed -n 's/^[[:space:]]*DLL Name:[[:space:]]*//p')
   done
 }
 copy_deps "$DEST/bin/pingushot.exe"
-echo ">> $(find "$DEST/bin" -name '*.dll' | wc -l) DLL copiadas junto al ejecutable"
+echo ">> $(find "$DEST/bin" -name '*.dll' | wc -l) DLL copiadas junto al ejecutable:"
+find "$DEST/bin" -name '*.dll' -printf '   %f\n' | sort
 
 # Recursos que GTK, GLib y fontconfig buscan respecto a su DLL.
 copy_if_exists() {

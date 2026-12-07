@@ -230,7 +230,7 @@ async fn portal_atajos(atajos: crate::atajos::Atajos, tx: Sender<TrayAction>) ->
     if let Some(a) = &atajos.region {
         nuevos.push(
             NewShortcut::new(crate::atajos::ACCION_REGION, "Capturar región")
-                .preferred_trigger(a.as_str()),
+                .preferred_trigger(accel_a_gtk(a).as_str()),
         );
         acciones.insert(
             crate::atajos::ACCION_REGION.to_string(),
@@ -243,7 +243,7 @@ async fn portal_atajos(atajos: crate::atajos::Atajos, tx: Sender<TrayAction>) ->
                 crate::atajos::ACCION_FULLSCREEN,
                 "Captura de pantalla completa",
             )
-            .preferred_trigger(a.as_str()),
+            .preferred_trigger(accel_a_gtk(a).as_str()),
         );
         acciones.insert(
             crate::atajos::ACCION_FULLSCREEN.to_string(),

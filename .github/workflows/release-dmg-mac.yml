@@ -33,11 +33,10 @@ jobs:
 
       - name: Install Rust
         uses: dtolnay/rust-toolchain@stable
-        with:
-          targets: ${{ matrix.arch }}-apple-darwin
 
       - name: Build release
-        run: cargo build --release --target ${{ matrix.arch }}-apple-darwin
+        # Cada runner compila de forma nativa para su arquitectura.
+        run: cargo build --release
 
       - name: Create app bundle
         run: |
@@ -45,7 +44,7 @@ jobs:
           if [ -z "$VERSION" ] || [ "$VERSION" = "$GITHUB_REF_NAME" ]; then
             VERSION=$(grep -m1 '^version' Cargo.toml | cut -d'"' -f2)
           fi
-          BIN="target/${{ matrix.arch }}-apple-darwin/release/pingushot"
+          BIN="target/release/pingushot"
           APP="dist/Pingushot.app"
           mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
           cp "$BIN" "$APP/Contents/MacOS/pingushot"

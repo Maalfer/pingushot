@@ -1,6 +1,6 @@
 [package]
 name = "pingushot"
-version = "0.2.2"
+version = "0.2.3"
 edition = "2021"
 description = "Capturador de pantalla estilo Flameshot enfocado en Wayland (GNOME, COSMIC, KDE Plasma)"
 license = "GPL-3.0-or-later"

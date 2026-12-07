@@ -1,13 +1,13 @@
 Package: pingushot
-Version: 0.2.3
+Version: 0.2.4
 Architecture: amd64
 Maintainer: Maalfer
 Depends: libgtk-3-0, libcairo2, libgdk-pixbuf-2.0-0, wl-clipboard
-Filename: pool/main/pingushot_0.2.3_amd64.deb
-Size: 2548514
-MD5sum: dd27983452754085e2e949a655a37f71
-SHA1: 149a694d5bc303cb92525093331406d01d9acdc1
-SHA256: bc5c64a31abbefbbcdbaaa9bdddcc9d359c46d120d4a07225bddef88e63e482a
+Filename: pool/main/pingushot_0.2.4_amd64.deb
+Size: 2550816
+MD5sum: b0c9aa55f52a8978debbbe87d9baa404
+SHA1: fe7a3d1fe2c6e2b866a4268c0a827674a9ec68b2
+SHA256: 542dd52baf0b99adbde4dd4e461bc6dc503bc5bf1b57f108fb7f4a17a2a6e2ea
 Section: graphics
 Priority: optional
 Description: Capturador de pantalla para Wayland (GNOME, COSMIC, KDE Plasma)

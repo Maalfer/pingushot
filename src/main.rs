@@ -1,11 +1,17 @@
+mod about;
 mod capture;
 mod editor;
 mod flow;
 mod icons;
 mod logo;
 mod selector;
-// La bandeja SNI (D-Bus) solo existe en Linux; en macOS/Windows se omite.
+// Bandeja del sistema: ksni (SNI/D-Bus) en Linux; bandeja nativa
+// (NSStatusItem / Shell_NotifyIcon) en macOS y Windows. Ambas exponen
+// `run_tray()`, que ejecuta la app residente.
 #[cfg(all(unix, not(target_os = "macos")))]
+mod tray;
+#[cfg(any(target_os = "macos", windows))]
+#[path = "tray_native.rs"]
 mod tray;
 
 use anyhow::Result;
@@ -132,6 +138,14 @@ enum Command {
         #[arg(long)]
         pid_file: Option<PathBuf>,
     },
+
+    /// Escenario de vida del editor para el test de regresión (uso interno de tests/)
+    #[command(hide = true)]
+    VidaEditor,
+
+    /// Muestra el diálogo Acerca de (uso interno para probar el diseño)
+    #[command(hide = true)]
+    AcercaDe,
 }
 
 #[derive(Debug, Clone, ValueEnum)]
@@ -149,22 +163,19 @@ async fn main() -> Result<()> {
     setup_bundle_env();
     let cli = Cli::parse();
 
-    // Sin subcomando (o `tray` en Linux): la app queda residente en la
-    // bandeja. En macOS/Windows no hay bandeja: se hace una captura directa.
-    // spawn_blocking porque la bandeja usa su propio runtime tokio interno.
+    // Sin subcomando (o `tray`): la app queda residente en la bandeja del
+    // sistema en las tres plataformas. En Linux el icono es SNI (D-Bus) y
+    // ksni usa su propio hilo; en macOS/Windows la bandeja nativa exige el
+    // hilo principal, así que el bucle GTK corre directamente aquí y tokio
+    // queda a la espera.
     let command = match cli.command {
         #[cfg(all(unix, not(target_os = "macos")))]
         None | Some(Command::Tray) => {
             return tokio::task::spawn_blocking(tray::run_tray).await?;
         }
         #[cfg(any(target_os = "macos", windows))]
-        None => {
-            return run_default_capture().await;
-        }
-        #[cfg(any(target_os = "macos", windows))]
-        Some(Command::Tray) => {
-            eprintln!("El modo bandeja solo está disponible en Linux (Wayland).");
-            return Ok(());
+        None | Some(Command::Tray) => {
+            return Ok(tray::run_tray()?);
         }
         Some(cmd) => cmd,
     };
@@ -232,6 +243,8 @@ async fn main() -> Result<()> {
             })
             .await??;
         }
+        Command::VidaEditor => std::process::exit(editor::test_vida_del_editor()),
+        Command::AcercaDe => about::show_about()?,
         Command::Tray => unreachable!("el modo bandeja se gestiona antes del match"),
     }
 
@@ -240,16 +253,6 @@ async fn main() -> Result<()> {
 
 /// En SO sin bandeja, arrancar la app equivale a "tomar captura".
 #[cfg(any(target_os = "macos", windows))]
-async fn run_default_capture() -> Result<()> {
-    match flow::capture_region(None).await? {
-        Some(path) => {
-            flow::finish_capture(&path, false, false);
-        }
-        None => println!("Captura cancelada."),
-    }
-    Ok(())
-}
-
 fn default_edited_path(input: &std::path::Path) -> std::path::PathBuf {
     let stem = input
         .file_stem()

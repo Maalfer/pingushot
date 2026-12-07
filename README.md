@@ -35,6 +35,22 @@ sudo apt install pingushot wl-clipboard
 
 > Nota: el repositorio APT se publica desde GitHub Actions (workflow `Publish APT Repository`) en la rama `gh-pages`.
 
+### macOS (Homebrew)
+
+```bash
+brew install maalfer/pingushot/pingushot
+```
+
+Para actualizar a la última release:
+
+```bash
+brew upgrade maalfer/pingushot/pingushot
+```
+
+El cask instala `Pingushot.app` en Aplicaciones a partir del `.dmg` de Releases (incluye sus propias librerías de GTK) y le quita la cuarentena automáticamente. Aún pedirá el permiso de *Grabación de pantalla* la primera vez que capture (Ajustes del Sistema → Privacidad y seguridad → Grabación de pantalla).
+
+Al abrir la app, el icono queda en la **barra de menús**: clic para capturar, clic derecho para el menú (captura completa, carpeta de capturas, salir).
+
 ### macOS (.dmg)
 
 Descarga el `.dmg` desde [Releases](https://github.com/Maalfer/pingushot/releases), ábrelo y arrastra Pingushot a Aplicaciones. La app incluye sus propias librerías (GTK): no hace falta instalar nada más.
@@ -65,12 +81,15 @@ cargo build --release
 ## Uso rápido
 
 ```bash
-pingushot                 # modo bandeja
+pingushot                 # residente en la bandeja del sistema (Linux, macOS y Windows)
 pingushot capture         # captura con selector de región + editor
 pingushot capture --mode fullscreen
 pingushot edit imagen.png
 pingushot doctor          # diagnóstico del entorno (portal, portapapeles, GTK…)
+pingushot tray            # igual que `pingushot`
 ```
+
+Al abrir la app queda residente en la bandeja: **clic izquierdo** en el icono lanza la captura de región al instante y el **clic derecho** abre el menú (captura completa, carpeta de capturas, salir). Cerrar la ventana del editor no cierra la app: sigue en la bandeja hasta que elijas *Salir*.
 
 ## Editor: teclado y accesibilidad
 

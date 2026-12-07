@@ -21,8 +21,12 @@ glib = "0.18"
 libc = "0.2"
 
 # Dependencias solo de Linux: ashpd (xdg-desktop-portal) y ksni (bandeja del
-# sistema). En macOS se usa `screencapture` y no hay bandeja; en Windows la
-# captura no está soportada.
+# sistema). En macOS se usa `screencapture` y la bandeja es NSStatusItem; en
+# Windows la captura no está soportada y la bandeja es Shell_NotifyIcon.
 [target.'cfg(all(unix, not(target_os = "macos")))'.dependencies]
 ashpd = { version = "0.10", features = ["tokio"] }
 ksni = { version = "0.3.8", features = ["blocking"] }
+
+# Bandeja nativa sin dependencias del sistema (macOS y Windows).
+[target.'cfg(any(target_os = "macos", target_os = "windows"))'.dependencies]
+tray-icon = { version = "0.28", default-features = false }

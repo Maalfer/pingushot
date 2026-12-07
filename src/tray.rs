@@ -155,36 +155,7 @@ pub fn run_tray() -> Result<()> {
 }
 
 fn show_about() -> Result<()> {
-    let app = gtk::Application::builder()
-        .application_id("io.github.pingushot.About")
-        .build();
-
-    app.connect_activate(|app| {
-        let about = gtk::AboutDialog::new();
-        about.set_program_name("Pingushot");
-        about.set_version(Some(env!("CARGO_PKG_VERSION")));
-        about.set_authors(&["Mario Álvarez"]);
-        about.set_comments(Some(
-            "Capturador de pantalla estilo Flameshot para GNOME, COSMIC, KDE Plasma (Wayland) y macOS.\n\
-             Captura regiones o pantallas completas, anota con flechas, formas, texto,\n\
-             resaltador y desenfoque, y copia o guarda al instante.\n\n\
-             Desarrollado con Rust y GTK3. Inspirado en Flameshot.",
-        ));
-        about.set_copyright(Some("© 2026 Mario Álvarez — GPL-3.0-or-later"));
-        about.set_website(Some("https://es.linkedin.com/in/maalfer1"));
-        about.set_website_label(Some("LinkedIn — Mario Álvarez"));
-        if let Some(logo) = crate::logo::logo_scaled(256) {
-            about.set_logo(Some(&logo));
-        }
-        // Al responder (incluido cerrar), salir de la aplicación del diálogo.
-        let app_c = app.clone();
-        about.connect_response(move |_, _| app_c.quit());
-        about.show_all();
-    });
-
-    let args: Vec<String> = vec![];
-    app.run_with_args(&args);
-    Ok(())
+    crate::about::show_about()
 }
 
 // ---------- Icono ----------

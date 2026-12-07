@@ -491,9 +491,10 @@ struct Editor {
 
 /// Construye la interfaz del editor dentro de `window` y la muestra.
 ///
-/// El editor devuelto debe conservarse mientras la ventana esté abierta: los
-/// callbacks solo retienen referencias débiles, de modo que al cerrarse la
-/// ventana se libera todo (también cuando se abre desde la bandeja).
+/// El editor se ancla a la vida de la ventana: los callbacks solo retienen
+/// referencias débiles, de modo que al cerrarse la ventana se libera todo
+/// (también cuando se abre desde la bandeja). El `Rc` devuelto es opcional:
+/// si el caller lo descarta, el ancla mantiene el editor vivo igualmente.
 fn build_editor(
     window: &gtk::Window,
     base: Pixbuf,
@@ -610,7 +611,18 @@ fn build_editor(
 
     // ── Lienzo ──
     let canvas = DrawingArea::new();
-    canvas.set_size_request(base.width(), base.height());
+    {
+        // La captura viene en píxeles físicos y las ventanas se miden en
+        // puntos lógicos; en pantallas HiDPI (Retina) los píxeles de la
+        // imagen son el doble de los puntos de pantalla, así que pedir el
+        // tamaño de la imagen tal cual abre una ventana más grande que el
+        // escritorio. Se limita el lienzo al área útil del monitor y el
+        // resto de la captura se recorre con las barras del ScrolledWindow.
+        let (max_w, max_h) = workarea_size();
+        let canvas_w = base.width().min((max_w - 64).max(320));
+        let canvas_h = base.height().min((max_h - 200).max(240));
+        canvas.set_size_request(canvas_w, canvas_h);
+    }
     canvas.set_can_focus(true);
     canvas.add_events(
         gdk::EventMask::BUTTON_PRESS_MASK
@@ -715,6 +727,7 @@ fn build_editor(
     btn_copy.connect_clicked(on_click(&editor, Editor::copy));
     btn_cancel.connect_clicked(on_click(&editor, Editor::cancel));
     wire(&editor);
+    anchor_to_window(window, &editor);
 
     // Herramienta inicial. Al marcarse el botón de radio se sincroniza el
     // resto de la interfaz.
@@ -729,6 +742,94 @@ fn build_editor(
 thread_local! {
     /// La hoja de estilos se instala una sola vez por hilo (y pantalla).
     static CSS_INSTALLED: Cell<bool> = const { Cell::new(false) };
+}
+
+/// Ancla `valor` a la vida de `window`: conserva una referencia fuerte hasta
+/// que la ventana se destruye, momento en el que se libera. Genérico para que
+/// se pueda probar sin construir un `Editor` completo.
+fn anchor_to_window<T: 'static>(window: &gtk::Window, valor: &Rc<T>) {
+    let ancla = valor.clone();
+    window.connect_destroy(move |_| {
+        let _: &Rc<T> = &ancla;
+    });
+}
+
+/// Tamaño útil del monitor principal en puntos lógicos (los que GTK usa
+/// para ventanas), dejando aire para la barra de menús y el dock. En
+/// pantallas HiDPI difiere de los píxeles físicos de la captura.
+fn workarea_size() -> (i32, i32) {
+    let display = gdk::Display::default();
+    let monitor = display
+        .as_ref()
+        .and_then(|d| d.primary_monitor())
+        .or_else(|| display.as_ref().and_then(|d| d.monitor(0)));
+    if let Some(g) = monitor.as_ref().map(|m| m.geometry()) {
+        return (g.width(), g.height());
+    }
+    (1280, 800)
+}
+
+/// Escenario del test de regresión de vida del editor (subcomando interno
+/// `vida-editor`, invocado por `tests/vida_editor.rs`).
+///
+/// Regresión que cubre: el caller descartaba el `Rc<Editor>` devuelto por
+/// `build_editor` y, como todos los callbacks solo guardan referencias
+/// débiles, el editor moría nada más construirse (ventana «zombi»: lienzo en
+/// blanco y botones sin efecto). El escenario reproduce ese patrón y exige
+/// que el ancla de `build_editor` mantenga al editor vivo hasta que la
+/// ventana se destruye.
+///
+/// GTK exige el hilo principal y libtest corre las pruebas en hilos
+/// secundarios, así que el escenario vive en el `main` de este binario y
+/// comunica el resultado por marcadores en stdout y el código de salida:
+/// - `VIDA_EDITOR_OK`:   sobrevivió al descarte del `Rc` y se liberó al
+///   destruirse la ventana.
+/// - `VIDA_EDITOR_SKIP`: sin pantalla disponible; no se puede probar (p. ej.
+///   CI sin X/Wayland).
+pub fn test_vida_del_editor() -> i32 {
+    if gtk::init().is_err() {
+        println!("VIDA_EDITOR_SKIP");
+        return 0;
+    }
+
+    let escenario = || -> Result<()> {
+        let base = Pixbuf::new(gdk_pixbuf::Colorspace::Rgb, false, 8, 40, 30)
+            .ok_or_else(|| anyhow::anyhow!("Pixbuf::new devolvió None"))?;
+        // Las rutas no se tocan aquí: el Pixbuf ya viene listo y State solo
+        // guarda el destino.
+        let config = EditorConfig {
+            input_path: PathBuf::from("inexistente.png"),
+            output_path: PathBuf::from("salida.png"),
+        };
+        let output: SharedOutput = Rc::new(RefCell::new(None));
+
+        let win = gtk::Window::new(gtk::WindowType::Toplevel);
+        let editor = build_editor(&win, base, &config, output).context("build_editor")?;
+        let debil = Rc::downgrade(&editor);
+
+        // El patrón del bug: el caller suelta el Rc devuelto de inmediato.
+        drop(editor);
+        if debil.upgrade().is_none() {
+            anyhow::bail!("el editor murió con la ventana abierta: falta el ancla en build_editor");
+        }
+
+        unsafe { win.destroy() };
+        if debil.upgrade().is_some() {
+            anyhow::bail!("el editor no se libera al destruirse la ventana");
+        }
+        Ok(())
+    };
+
+    match escenario() {
+        Ok(()) => {
+            println!("VIDA_EDITOR_OK");
+            0
+        }
+        Err(e) => {
+            eprintln!("VIDA_EDITOR_ERROR: {e:#}");
+            1
+        }
+    }
 }
 
 /// Instala la hoja de estilos del editor en la pantalla por defecto.
@@ -2198,4 +2299,11 @@ mod tests {
         st.selected = Some(0);
         assert_eq!(st.adjacent(false), None, "al principio, hacia atrás: salir");
     }
+
+    // Regresión del ciclo de vida del editor: `build_editor` debe anclar el
+    // editor a la ventana para que sobreviva al descarte del `Rc` devuelto
+    // (ventana «zombi»: lienzo en blanco, botones sin efecto). El escenario
+    // GTK vive en el subcomando interno `vida-editor`, que corre en el hilo
+    // principal del binario; ver `tests/vida_editor.rs`.
 }
+

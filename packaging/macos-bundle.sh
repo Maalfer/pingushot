@@ -24,24 +24,56 @@ cp target/release/pingushot "$MACOS/pingushot"
 # ── Librerías dinámicas ──────────────────────────────────────────────────────
 # Copia (una sola vez cada una) todas las dependencias que no sean del sistema
 # y reescribe las referencias para que se resuelvan dentro del bundle.
+#
+# Las dependencias también pueden venir como @rpath/… o @loader_path/…: las
+# fórmulas recientes de Homebrew se referencian entre sí así (p. ej. freetype
+# → brotli). Se resuelven contra el archivo ORIGINAL (no la copia del bundle,
+# donde @loader_path ya no significa lo mismo) y, si una @rpath no se
+# resuelve con las LC_RPATH del archivo, se busca en las librerías de
+# Homebrew antes de fallar.
 bundle_dylibs() {
-  local file="$1" dep name dest
-  # `otool -L` imprime primero el nombre del archivo; luego, una por línea.
+  local orig="$1" file="$2" dep name dest real rpath candidate
+  # orig: archivo original respecto al que se resuelven @loader_path/@rpath;
+  # file: copia dentro del bundle donde se reescriben las referencias.
   while read -r dep; do
     case "$dep" in
-      /usr/lib/* | /System/Library/* | @*) continue ;;
+      /usr/lib/* | /System/Library/*) continue ;;
     esac
     name="$(basename "$dep")"
     dest="$FRAMEWORKS/$name"
+    real="$dep"
+    case "$dep" in
+      @loader_path/*) real="$(dirname "$orig")/${dep#@loader_path/}" ;;
+      @rpath/*)
+        real=""
+        while read -r rpath; do
+          case "$rpath" in
+            @loader_path/*) rpath="$(dirname "$orig")/${rpath#@loader_path/}" ;;
+            @loader_path) rpath="$(dirname "$orig")" ;;
+          esac
+          candidate="$rpath/$name"
+          if [ -f "$candidate" ]; then real="$candidate"; break; fi
+        done < <(otool -l "$orig" | awk '/LC_RPATH/ {want = 1; next} want && / path / {print $2; want = 0}')
+        if [ -z "$real" ]; then
+          # Reserva: la propia fórmula «hermana» puede vivir en otro prefijo.
+          for candidate in "$(brew --prefix)/lib/$name" "$(brew --prefix)/opt/"*"/lib/$name"; do
+            if [ -f "$candidate" ]; then real="$candidate"; break; fi
+          done
+        fi
+        if [ -z "$real" ]; then
+          echo "ERROR: no se pudo resolver «$dep» de «$orig»" >&2
+          exit 1
+        fi ;;
+    esac
     if [ ! -f "$dest" ]; then
-      cp -L "$dep" "$dest" # -L: sigue los enlaces simbólicos de Homebrew
+      cp -L "$real" "$dest" # -L: sigue los enlaces simbólicos de Homebrew
       install_name_tool -id "@rpath/$name" "$dest"
-      bundle_dylibs "$dest"
+      bundle_dylibs "$real" "$dest"
     fi
     install_name_tool -change "$dep" "@executable_path/../Frameworks/$name" "$file"
-  done < <(otool -L "$file" | tail -n +2 | awk '{print $1}')
+  done < <(otool -L "$orig" | tail -n +2 | awk '{print $1}')
 }
-bundle_dylibs "$MACOS/pingushot"
+bundle_dylibs "$MACOS/pingushot" "$MACOS/pingushot"
 
 # ── Recursos ─────────────────────────────────────────────────────────────────
 # Esquemas de GSettings: GTK los busca respecto a las librerías, lo que fuera

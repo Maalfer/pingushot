@@ -44,6 +44,7 @@ fn materialize_capture(uri: &str, dest_path: &Path) -> Result<()> {
     Ok(())
 }
 
+#[cfg(unix)]
 fn temp_path(prefix: &str) -> PathBuf {
     std::env::temp_dir().join(format!(
         "pingushot-{}-{}-{}.png",
@@ -53,6 +54,7 @@ fn temp_path(prefix: &str) -> PathBuf {
     ))
 }
 
+#[cfg_attr(target_os = "macos", allow(dead_code))] // macOS usa `screencapture -i`
 /// Captura de pantalla completa SIN selector del portal.
 /// Devuelve la ruta de un archivo temporal con la captura cruda
 /// (todas las pantallas según lo que devuelva el portal).
@@ -61,7 +63,7 @@ pub async fn capture_raw_fullscreen() -> Result<PathBuf> {
     {
         let dest_path = temp_path("raw");
         screencapture(&["-x"], &dest_path)?;
-        return Ok(dest_path);
+        Ok(dest_path)
     }
     #[cfg(all(unix, not(target_os = "macos")))]
     {
@@ -117,6 +119,7 @@ pub fn save_temp_as(src: &Path, output_dir: Option<&Path>) -> Result<PathBuf> {
     Ok(dest_path)
 }
 
+#[cfg_attr(windows, allow(unused_variables))] // en Windows solo se devuelve el error
 pub async fn capture_screenshot(interactive: bool, output_dir: Option<&Path>) -> Result<PathBuf> {
     let dest_dir = resolve_output_dir(output_dir)?;
     fs::create_dir_all(&dest_dir)
@@ -129,7 +132,7 @@ pub async fn capture_screenshot(interactive: bool, output_dir: Option<&Path>) ->
     {
         let args: &[&str] = if interactive { &["-i"] } else { &[] };
         screencapture(args, &dest_path)?;
-        return Ok(dest_path);
+        Ok(dest_path)
     }
     #[cfg(all(unix, not(target_os = "macos")))]
     {

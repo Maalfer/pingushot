@@ -7,7 +7,7 @@ license = "GPL-3.0-or-later"
 authors = ["Mario Álvarez"]
 
 [dependencies]
-tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "time"] }
 anyhow = "1"
 chrono = { version = "0.4", default-features = false, features = ["clock"] }
 clap = { version = "4", features = ["derive"] }
@@ -17,10 +17,11 @@ gdk = { version = "0.18", package = "gdk" }
 gdk-pixbuf = "0.18"
 cairo-rs = "0.18"
 glib = "0.18"
-ksni = { version = "0.3.8", features = ["blocking"] }
 libc = "0.2"
 
-# ashpd (xdg-desktop-portal) solo compila en Unix; en macOS se usa
-# `screencapture` y en Windows la captura no está soportada.
+# Dependencias solo de Linux: ashpd (xdg-desktop-portal) y ksni (bandeja del
+# sistema). En macOS se usa `screencapture` y no hay bandeja; en Windows la
+# captura no está soportada.
 [target.'cfg(all(unix, not(target_os = "macos")))'.dependencies]
 ashpd = { version = "0.10", features = ["tokio"] }
+ksni = { version = "0.3.8", features = ["blocking"] }

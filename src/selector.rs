@@ -69,6 +69,7 @@ pub fn select_region(input: &Path, output: &Path) -> Result<bool> {
 ///   (en Wayland nativo el compositor no permite posicionar ventanas).
 /// - En cualquier otro caso (X11 nativo, o Wayland sin XWayland), ejecuta el
 ///   selector en este mismo proceso.
+#[cfg(not(target_os = "macos"))] // macOS usa `screencapture -i`
 pub fn run_selector(input: &Path, output: &Path) -> Result<bool> {
     let session = std::env::var("XDG_SESSION_TYPE").unwrap_or_default();
     let has_x11 = std::env::var("DISPLAY")
@@ -253,29 +254,20 @@ fn build_ui(
         let pixbuf_prev = pixbuf.clone();
         let result_c = result.clone();
         let app_c = app.clone();
-        let on_pick: Rc<dyn Fn(Option<usize>)> = Rc::new(move |chosen| {
-            match chosen {
-                Some(idx) => create_views(
-                    &app_c,
-                    pixbuf_c.clone(),
-                    bbox,
-                    scale,
-                    &geoms_c,
-                    Some(idx),
-                    true,
-                    result_c.clone(),
-                ),
-                None => app_c.quit(),
-            }
+        let on_pick: Rc<dyn Fn(Option<usize>)> = Rc::new(move |chosen| match chosen {
+            Some(idx) => create_views(
+                &app_c,
+                pixbuf_c.clone(),
+                bbox,
+                scale,
+                &geoms_c,
+                Some(idx),
+                true,
+                result_c.clone(),
+            ),
+            None => app_c.quit(),
         });
-        show_monitor_chooser(
-            app,
-            infos_rc,
-            Rc::new(bbox),
-            scale,
-            pixbuf_prev,
-            on_pick,
-        );
+        show_monitor_chooser(app, infos_rc, Rc::new(bbox), scale, pixbuf_prev, on_pick);
     } else {
         create_views(app, pixbuf, bbox, scale, &geoms, None, backend_x11, result);
     }
@@ -385,7 +377,9 @@ fn show_monitor_chooser(
         labels.pack_start(&l1, false, false, 0);
         let l2 = gtk::Label::new(Some(&format!(
             "{}×{} px · pulsa {} para elegirlo",
-            info.geom.w as i32, info.geom.h as i32, i + 1
+            info.geom.w as i32,
+            info.geom.h as i32,
+            i + 1
         )));
         l2.set_halign(gtk::Align::Start);
         l2.set_xalign(0.0);

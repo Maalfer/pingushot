@@ -14,7 +14,7 @@ use crate::{capture, editor};
 pub async fn capture_region(output_dir: Option<&Path>) -> Result<Option<PathBuf>> {
     #[cfg(target_os = "macos")]
     {
-        return capture_region_macos(output_dir);
+        capture_region_macos(output_dir)
     }
     #[cfg(not(target_os = "macos"))]
     {

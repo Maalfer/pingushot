@@ -212,7 +212,8 @@ fn build_ui(
 .sel-accept:hover { background: #27ae60; }\n\
 .sel-cancel { background: #e74c3c; color: #ffffff; }\n\
 .sel-cancel:hover { background: #c0392b; }\n\
-.sel-btn:disabled { opacity: 0.45; }\n";
+.sel-btn:disabled { opacity: 0.45; }\n\
+.sel-area { cursor: crosshair; }";
         if provider.load_from_data(css.as_bytes()).is_ok() {
             gtk::StyleContext::add_provider_for_screen(
                 &screen,
@@ -240,8 +241,12 @@ fn build_ui(
         window.set_skip_pager_hint(true);
         window.set_accept_focus(true);
         window.set_resizable(false);
+        if let Some(logo) = crate::logo::logo_scaled(64) {
+            window.set_icon(Some(&logo));
+        }
 
         let area = DrawingArea::new();
+        area.style_context().add_class("sel-area");
         area.set_size_request(vg.w as i32, vg.h as i32);
         area.add_events(
             gdk::EventMask::BUTTON_PRESS_MASK

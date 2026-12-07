@@ -18,3 +18,4 @@ gdk-pixbuf = "0.18"
 cairo-rs = "0.18"
 glib = "0.18"
 ksni = { version = "0.3.8", features = ["blocking"] }
+libc = "0.2"

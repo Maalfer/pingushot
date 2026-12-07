@@ -65,7 +65,7 @@ pub fn finish_capture(path: &Path, no_editor: bool, no_clipboard: bool) -> PathB
     }
 
     if !no_clipboard {
-        if let Err(e) = capture::copy_to_clipboard(&final_path) {
+        if let Err(e) = capture::copy_to_clipboard(&final_path, false) {
             eprintln!("Aviso: no se pudo copiar al portapapeles: {e}");
         }
     }

@@ -1,6 +1,7 @@
 use anyhow::{anyhow, Context, Result};
 use ashpd::desktop::screenshot::Screenshot;
 use chrono::Local;
+use gdk_pixbuf::Pixbuf;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -180,7 +181,7 @@ pub fn resolve_output_dir(output_dir: Option<&Path>) -> Result<PathBuf> {
     Ok(pictures.join("Screenshots"))
 }
 
-pub fn copy_to_clipboard(path: &Path) -> Result<()> {
+pub fn copy_to_clipboard(path: &Path, delete_after_load: bool) -> Result<()> {
     // En Wayland, wl-copy es la opción más fiable y ampliamente disponible.
     // Copiamos tanto la imagen (para pegar en apps) como texto con la ruta como fallback.
     let status = Command::new("wl-copy")
@@ -190,17 +191,84 @@ pub fn copy_to_clipboard(path: &Path) -> Result<()> {
         .status();
 
     match status {
-        Ok(s) if s.success() => return Ok(()),
+        Ok(s) if s.success() => {
+            if delete_after_load {
+                let _ = fs::remove_file(path);
+            }
+            return Ok(());
+        }
         Ok(s) => {
             return Err(anyhow!("wl-copy salió con estado: {s}"));
         }
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
-            return Err(anyhow!(
-                "wl-copy no está instalado. Instálalo (paquete 'wl-clipboard') para copiar al portapapeles"
-            ));
+            // Sin wl-copy: usamos nuestro propio servidor de portapapeles.
+            spawn_clipboard_server(path, delete_after_load);
+            return Ok(());
         }
         Err(e) => return Err(e.into()),
     }
+}
+
+fn clipboard_pid_file() -> PathBuf {
+    std::env::temp_dir().join("pingushot-clipboard.pid")
+}
+
+/// Lanza el subproceso `clipboard-serve` que mantiene la imagen en el
+/// portapapeles de forma persistente (sobrevive al cierre de esta app).
+/// Solo puede haber un servidor activo: se mata el anterior si existe.
+pub fn spawn_clipboard_server(path: &Path, delete_after_load: bool) {
+    // Mata al servidor de portapapeles anterior (si sigue vivo).
+    if let Ok(pid_str) = fs::read_to_string(clipboard_pid_file()) {
+        if let Ok(pid) = pid_str.trim().parse::<u32>() {
+            unsafe {
+                libc::kill(pid as i32, libc::SIGTERM);
+            }
+        }
+    }
+
+    let Ok(exe) = std::env::current_exe() else {
+        return;
+    };
+    let mut cmd = Command::new(exe);
+    cmd.arg("clipboard-serve").arg(path);
+    if delete_after_load {
+        cmd.arg("--delete");
+    }
+    let _ = cmd
+        .arg("--pid-file")
+        .arg(clipboard_pid_file())
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .spawn();
+}
+
+/// Bucle GTK que sirve una imagen como portapapeles. Se ejecuta en un
+/// subproceso dedicado (ver `spawn_clipboard_server`) y permanece
+/// activo mientras el proceso viva: en Wayland la selección muere con
+/// el cliente, así que el servidor debe seguir corriendo para que la
+/// copia sobreviva al cierre de la app principal. Termina cuando otro
+/// proceso toma la selección o al recibir SIGTERM.
+pub fn serve_clipboard(path: &Path, delete_after_load: bool, pid_file: Option<&Path>) -> Result<()> {
+    gtk::init()?;
+    let pix = Pixbuf::from_file(path)
+        .with_context(|| format!("No se pudo cargar la imagen {}", path.display()))?;
+    if delete_after_load {
+        let _ = fs::remove_file(path);
+    }
+    if let Some(pf) = pid_file {
+        let _ = fs::write(pf, std::process::id().to_string());
+    }
+    let display = gdk::Display::default().context("No hay display disponible")?;
+    let clipboard = gtk::Clipboard::default(&display)
+        .context("No se pudo obtener el portapapeles")?;
+    clipboard.set_image(&pix);
+    clipboard.store();
+    gtk::main();
+    if let Some(pf) = pid_file {
+        let _ = fs::remove_file(pf);
+    }
+    Ok(())
 }
 
 pub fn doctor() {

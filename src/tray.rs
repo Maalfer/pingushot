@@ -169,6 +169,9 @@ fn show_about() -> Result<()> {
             "Capturador de pantalla estilo Flameshot para GNOME, COSMIC y KDE Plasma (Wayland).",
         ));
         about.set_website(Some("https://github.com"));
+        if let Some(logo) = crate::logo::logo_scaled(128) {
+            about.set_logo(Some(&logo));
+        }
         // Al responder (incluido cerrar), salir de la aplicación del diálogo.
         let app_c = app.clone();
         about.connect_response(move |_, _| app_c.quit());
@@ -181,15 +184,6 @@ fn show_about() -> Result<()> {
 }
 
 // ---------- Icono ----------
-
-const ICON_PNG: &[u8] = include_bytes!("../assets/icon.png");
-
-fn load_icon_pixbuf() -> Option<Pixbuf> {
-    let loader = gdk_pixbuf::PixbufLoader::new();
-    loader.write(ICON_PNG).ok()?;
-    loader.close().ok()?;
-    loader.pixbuf()
-}
 
 fn to_ksni_icon(pb: &Pixbuf, size: i32) -> Icon {
     let scaled = if pb.width() == size && pb.height() == size {
@@ -226,7 +220,7 @@ fn to_ksni_icon(pb: &Pixbuf, size: i32) -> Icon {
 }
 
 fn icon_pixmaps() -> Vec<Icon> {
-    let Some(pb) = load_icon_pixbuf() else {
+    let Some(pb) = crate::logo::load_logo() else {
         return Vec::new();
     };
     vec![to_ksni_icon(&pb, 48), to_ksni_icon(&pb, 24)]

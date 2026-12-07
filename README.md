@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="assets/logo.png" alt="Pingushot" width="160" />
+</p>
+
 # Pingushot
 
 Capturador de pantalla para Wayland (GNOME, COSMIC, KDE Plasma), estilo Flameshot.
@@ -6,6 +10,8 @@ Capturador de pantalla para Wayland (GNOME, COSMIC, KDE Plasma), estilo Flamesho
 - Selector de región propio
 - Editor de anotaciones (flecha, rectángulo, elipse, línea, lápiz, texto, blur)
 - Bandeja del sistema, guardar/copiar al portapapeles
+
+> **Dependencias en tiempo de ejecución:** `xdg-desktop-portal` (viene con el escritorio) y, para copiar al portapapeles, `wl-clipboard` (`wl-copy`/`wl-paste`). Sin `wl-clipboard` la app funciona igual —capturas, editor y guardado— pero la copia al portapapeles usa un fallback GTK que solo es fiable en algunos compositores. En Debian/Ubuntu: `sudo apt install wl-clipboard`.
 
 ## Instalación
 
@@ -22,8 +28,10 @@ sudo apt install ./pingushot_*_amd64.deb
 ```bash
 echo "deb [trusted=yes] https://maalfer.github.io/pingushot stable main" | sudo tee /etc/apt/sources.list.d/pingushot.list
 sudo apt update
-sudo apt install pingushot
+sudo apt install pingushot wl-clipboard
 ```
+
+> `wl-clipboard` es la dependencia externa para copiar capturas al portapapeles en Wayland (ver nota de dependencias arriba).
 
 > Nota: el repositorio APT se publica desde GitHub Actions (workflow `Publish APT Repository`) en la rama `gh-pages`.
 

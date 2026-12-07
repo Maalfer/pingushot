@@ -1,6 +1,7 @@
 mod capture;
 mod editor;
 mod flow;
+mod logo;
 mod selector;
 mod tray;
 
@@ -67,6 +68,19 @@ enum Command {
         input: PathBuf,
         /// Salida del recorte
         output: PathBuf,
+    },
+
+    /// Sirve una imagen en el portapapeles de forma persistente (proceso auxiliar interno)
+    #[command(hide = true)]
+    ClipboardServe {
+        /// Imagen a copiar
+        path: PathBuf,
+        /// Borrar el archivo tras cargarlo en memoria
+        #[arg(long)]
+        delete: bool,
+        /// Archivo donde registrar el PID del servidor
+        #[arg(long)]
+        pid_file: Option<PathBuf>,
     },
 }
 
@@ -148,6 +162,16 @@ async fn main() -> Result<()> {
                     std::process::exit(1);
                 }
             }
+        }
+        Command::ClipboardServe {
+            path,
+            delete,
+            pid_file,
+        } => {
+            tokio::task::spawn_blocking(move || {
+                capture::serve_clipboard(&path, delete, pid_file.as_deref())
+            })
+            .await??;
         }
         Command::Tray => unreachable!("el modo bandeja se gestiona antes del match"),
     }

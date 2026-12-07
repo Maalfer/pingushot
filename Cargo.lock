@@ -1080,6 +1080,7 @@ dependencies = [
  "glib",
  "gtk",
  "ksni",
+ "libc",
  "tokio",
 ]
 

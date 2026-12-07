@@ -78,6 +78,22 @@ cargo build --release
 ./target/release/pingushot
 ```
 
+### macOS: permiso de Grabación de pantalla estable (mantenimiento)
+
+Las builds de macOS van firmadas ad-hoc: cada compilación tiene una firma
+distinta y macOS vuelve a pedir el permiso de Grabación de pantalla. Para
+que el permiso sobreviva a las actualizaciones, crea una vez un certificado
+propio en cada Mac de desarrollo:
+
+```bash
+bash packaging/macos-create-cert.sh
+```
+
+(pide la contraseña del llavero). A partir de entonces `macos-bundle.sh`
+detecta el certificado «Pingushot Developer» y firma con él. Los usuarios
+finales que instalen un build ad-hoc (CI) verán el diálogo de permiso
+guiado al arrancar la app.
+
 ## Uso rápido
 
 ```bash

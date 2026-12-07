@@ -30,9 +30,12 @@ openssl req -x509 -newkey rsa:2048 -sha256 -days 3650 -nodes \
   -addext "basicConstraints=critical,CA:FALSE"
 
 echo "==> Empaquetando PKCS#12…"
+# Algoritmos legacy: el «security» de macOS no acepta el PKCS12 moderno
+# (AES-256/SHA-256) que OpenSSL 3 genera por defecto.
 openssl pkcs12 -export -out "$TMP/pingushot-dev.p12" \
   -inkey "$TMP/key.pem" -in "$TMP/cert.pem" \
-  -password pass:pingushot
+  -password pass:pingushot \
+  -macalg sha1 -certpbe PBE-SHA1-3DES -keypbe PBE-SHA1-3DES
 
 echo "==> Importando en el llavero de sesión…"
 security import "$TMP/pingushot-dev.p12" -k "$KEYCHAIN" -P pingushot -T /usr/bin/codesign

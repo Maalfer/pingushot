@@ -167,325 +167,325 @@
 		<dict>
 			<key>cdhash</key>
 			<data>
-			O5vCty0ojGxKyjhzAImAOWr2eAc=
+			5t6pGrE5Wg8p6fEgzPYecvEUi64=
 			</data>
 			<key>requirement</key>
-			<string>cdhash H"3b9bc2b72d288c6c4aca3873008980396af67807"</string>
+			<string>identifier libX11 and certificate root = H"00ecde76af378ded5c6927e08805ba9c676a1817"</string>
 		</dict>
 		<key>Frameworks/libXau.6.dylib</key>
 		<dict>
 			<key>cdhash</key>
 			<data>
-			FV8qeDi3Sl4miXHjR66ThAe5xrQ=
+			NyZke2JU/8FlPreQVzjs0Gh5ycw=
 			</data>
 			<key>requirement</key>
-			<string>cdhash H"155f2a7838b74a5e268971e347ae938407b9c6b4"</string>
+			<string>identifier "libXau.6" and certificate root = H"00ecde76af378ded5c6927e08805ba9c676a1817"</string>
 		</dict>
 		<key>Frameworks/libXdmcp.6.dylib</key>
 		<dict>
 			<key>cdhash</key>
 			<data>
-			mz3h/oNEV0JCKR9QDwnArbjOEug=
+			HoU12lXsfDl3/2p7tODrCZLfMYA=
 			</data>
 			<key>requirement</key>
-			<string>cdhash H"9b3de1fe8344574242291f500f09c0adb8ce12e8"</string>
+			<string>identifier "libXdmcp.6" and certificate root = H"00ecde76af378ded5c6927e08805ba9c676a1817"</string>
 		</dict>
 		<key>Frameworks/libXext.6.dylib</key>
 		<dict>
 			<key>cdhash</key>
 			<data>
-			4cDBAMTzV7XW4ceTaxBHAG9YYo4=
+			gHvQMTh32D54F80XcN76YbVhQk0=
 			</data>
 			<key>requirement</key>
-			<string>cdhash H"e1c0c100c4f357b5d6e1c7936b1047006f58628e"</string>
+			<string>identifier "libXext.6" and certificate root = H"00ecde76af378ded5c6927e08805ba9c676a1817"</string>
 		</dict>
 		<key>Frameworks/libXrender.1.dylib</key>
 		<dict>
 			<key>cdhash</key>
 			<data>
-			LNKynk4xnJZHWFliLlomUkHdlG4=
+			3yzxcBERnSQIHjI7+aHsfpZFsG0=
 			</data>
 			<key>requirement</key>
-			<string>cdhash H"2cd2b29e4e319c96475859622e5a265241dd946e"</string>
+			<string>identifier "libXrender.1" and certificate root = H"00ecde76af378ded5c6927e08805ba9c676a1817"</string>
 		</dict>
 		<key>Frameworks/libatk-1.0.0.dylib</key>
 		<dict>
 			<key>cdhash</key>
 			<data>
-			9ya3OiGOUFt8GFUlI5smh3oWJt0=
+			F1TrYqzMbZvAGmy5AefbljBt9D4=
 			</data>
 			<key>requirement</key>
-			<string>cdhash H"f726b73a218e505b7c185525239b26877a1626dd"</string>
+			<string>identifier "libatk-1" and certificate root = H"00ecde76af378ded5c6927e08805ba9c676a1817"</string>
 		</dict>
 		<key>Frameworks/libbrotlicommon.1.dylib</key>
 		<dict>
 			<key>cdhash</key>
 			<data>
-			fgRh2ZPlerA67blr/tJrOzIE0ow=
+			m2f1lwtyYG7J8mDCfCWAFFJhIog=
 			</data>
 			<key>requirement</key>
-			<string>cdhash H"7e0461d993e57ab03aedb96bfed26b3b3204d28c"</string>
+			<string>identifier "libbrotlicommon.1" and certificate root = H"00ecde76af378ded5c6927e08805ba9c676a1817"</string>
 		</dict>
 		<key>Frameworks/libbrotlidec.1.dylib</key>
 		<dict>
 			<key>cdhash</key>
 			<data>
-			seec7dAIif5qwlb5UZMJBttrGQo=
+			X6NrurLdyjXi3MMkQNgGXJXkPFM=
 			</data>
 			<key>requirement</key>
-			<string>cdhash H"b1e79cedd00889fe6ac256f951930906db6b190a"</string>
+			<string>identifier "libbrotlidec.1" and certificate root = H"00ecde76af378ded5c6927e08805ba9c676a1817"</string>
 		</dict>
 		<key>Frameworks/libcairo-gobject.2.dylib</key>
 		<dict>
 			<key>cdhash</key>
 			<data>
-			691W2PVvXVjmQ9JgxuSmod3gwmA=
+			Po57ptPiKe98/72REDnw+joC+og=
 			</data>
 			<key>requirement</key>
-			<string>cdhash H"ebdd56d8f56f5d58e643d260c6e4a6a1dde0c260"</string>
+			<string>identifier "libcairo-gobject.2" and certificate root = H"00ecde76af378ded5c6927e08805ba9c676a1817"</string>
 		</dict>
 		<key>Frameworks/libcairo.2.dylib</key>
 		<dict>
 			<key>cdhash</key>
 			<data>
-			I6QJlSnW0SJeYQBtUXMp8YsdY3Q=
+			ewIxtHInDFkgTfwEkTkDlP9FfUQ=
 			</data>
 			<key>requirement</key>
-			<string>cdhash H"23a4099529d6d1225e61006d517329f18b1d6374"</string>
+			<string>identifier "libcairo.2" and certificate root = H"00ecde76af378ded5c6927e08805ba9c676a1817"</string>
 		</dict>
 		<key>Frameworks/libdatrie.1.dylib</key>
 		<dict>
 			<key>cdhash</key>
 			<data>
-			GPXfhqPwTw4Y5KZwgFp1kDYHeAw=
+			NVkPqxKQ13laR6wBBMF09BmIKQA=
 			</data>
 			<key>requirement</key>
-			<string>cdhash H"18f5df86a3f04f0e18e4a670805a75903607780c"</string>
+			<string>identifier "libdatrie.1" and certificate root = H"00ecde76af378ded5c6927e08805ba9c676a1817"</string>
 		</dict>
 		<key>Frameworks/libepoxy.0.dylib</key>
 		<dict>
 			<key>cdhash</key>
 			<data>
-			bd2LdFl1WggZTJNgi+c/S9Fp1t4=
+			kftcdk2HP6W6Vuj+WBlPiVSemsQ=
 			</data>
 			<key>requirement</key>
-			<string>cdhash H"6ddd8b7459755a08194c93608be73f4bd169d6de"</string>
+			<string>identifier "libepoxy.0" and certificate root = H"00ecde76af378ded5c6927e08805ba9c676a1817"</string>
 		</dict>
 		<key>Frameworks/libfontconfig.1.dylib</key>
 		<dict>
 			<key>cdhash</key>
 			<data>
-			h0uXyJ7UsrZ7+dIN4qxxK/w3AKk=
+			z1RX0rmzit1C8AnWB7kCdz/hGIw=
 			</data>
 			<key>requirement</key>
-			<string>cdhash H"874b97c89ed4b2b67bf9d20de2ac712bfc3700a9"</string>
+			<string>identifier "libfontconfig.1" and certificate root = H"00ecde76af378ded5c6927e08805ba9c676a1817"</string>
 		</dict>
 		<key>Frameworks/libfreetype.6.dylib</key>
 		<dict>
 			<key>cdhash</key>
 			<data>
-			StJkd7Vwx1OwCq+fEFDn4D8QTFs=
+			oEHCoNdZMci44P1UEqU8UGyOpbM=
 			</data>
 			<key>requirement</key>
-			<string>cdhash H"4ad26477b570c753b00aaf9f1050e7e03f104c5b"</string>
+			<string>identifier "libfreetype.6" and certificate root = H"00ecde76af378ded5c6927e08805ba9c676a1817"</string>
 		</dict>
 		<key>Frameworks/libfribidi.0.dylib</key>
 		<dict>
 			<key>cdhash</key>
 			<data>
-			lCZqM6tAbtT6YQfP6c58xZM0MXg=
+			kPwi5U39x571E8PUIGFrMYcJQKg=
 			</data>
 			<key>requirement</key>
-			<string>cdhash H"94266a33ab406ed4fa6107cfe9ce7cc593343178"</string>
+			<string>identifier "libfribidi.0" and certificate root = H"00ecde76af378ded5c6927e08805ba9c676a1817"</string>
 		</dict>
 		<key>Frameworks/libgdk-3.0.dylib</key>
 		<dict>
 			<key>cdhash</key>
 			<data>
-			Ovpyl0bUjFkz+aQ8gA/4kw4OXFQ=
+			WV6BRjcLkub+kediazXNPm8em/I=
 			</data>
 			<key>requirement</key>
-			<string>cdhash H"3afa729746d48c5933f9a43c800ff8930e0e5c54"</string>
+			<string>identifier "libgdk-3" and certificate root = H"00ecde76af378ded5c6927e08805ba9c676a1817"</string>
 		</dict>
 		<key>Frameworks/libgdk_pixbuf-2.0.0.dylib</key>
 		<dict>
 			<key>cdhash</key>
 			<data>
-			VJMPYSIDko64QUTorJxObuZbTdE=
+			J+fKtn2U9uYKMb1dSJbfDaEYdYA=
 			</data>
 			<key>requirement</key>
-			<string>cdhash H"54930f612203928eb84144e8ac9c4e6ee65b4dd1"</string>
+			<string>identifier "libgdk_pixbuf-2" and certificate root = H"00ecde76af378ded5c6927e08805ba9c676a1817"</string>
 		</dict>
 		<key>Frameworks/libgio-2.0.0.dylib</key>
 		<dict>
 			<key>cdhash</key>
 			<data>
-			vmh99FRTrxQ6te/LY0IQYw7Sprs=
+			TsUbpzOXXilthrLOykKpB9cVass=
 			</data>
 			<key>requirement</key>
-			<string>cdhash H"be687df45453af143ab5efcb634210630ed2a6bb"</string>
+			<string>identifier "libgio-2" and certificate root = H"00ecde76af378ded5c6927e08805ba9c676a1817"</string>
 		</dict>
 		<key>Frameworks/libglib-2.0.0.dylib</key>
 		<dict>
 			<key>cdhash</key>
 			<data>
-			jzkw8SJkmxE7TSFiDMgyMfsbihQ=
+			y9wBPHqnz3cUKZILTw10vqn4t6E=
 			</data>
 			<key>requirement</key>
-			<string>cdhash H"8f3930f122649b113b4d21620cc83231fb1b8a14"</string>
+			<string>identifier "libglib-2" and certificate root = H"00ecde76af378ded5c6927e08805ba9c676a1817"</string>
 		</dict>
 		<key>Frameworks/libgmodule-2.0.0.dylib</key>
 		<dict>
 			<key>cdhash</key>
 			<data>
-			L5aYH2++CDc/2ja3sbbiLZpdIIk=
+			UWLKrVIZPqqJQ3egpRJXT8MjZkk=
 			</data>
 			<key>requirement</key>
-			<string>cdhash H"2f96981f6fbe08373fda36b7b1b6e22d9a5d2089"</string>
+			<string>identifier "libgmodule-2" and certificate root = H"00ecde76af378ded5c6927e08805ba9c676a1817"</string>
 		</dict>
 		<key>Frameworks/libgobject-2.0.0.dylib</key>
 		<dict>
 			<key>cdhash</key>
 			<data>
-			3NBnLjFcVn0doRbrCpVyDUlU6Vw=
+			G5Ehh6Ffm68+xyoYq5kCVug2Mw4=
 			</data>
 			<key>requirement</key>
-			<string>cdhash H"dcd0672e315c567d1da116eb0a95720d4954e95c"</string>
+			<string>identifier "libgobject-2" and certificate root = H"00ecde76af378ded5c6927e08805ba9c676a1817"</string>
 		</dict>
 		<key>Frameworks/libgraphite2.3.dylib</key>
 		<dict>
 			<key>cdhash</key>
 			<data>
-			p0JqzxSIVbXMZwYa+OAYBZQ4/IY=
+			MHcr6HQAxkF1tvhSYTgxUqoyXJk=
 			</data>
 			<key>requirement</key>
-			<string>cdhash H"a7426acf148855b5cc67061af8e018059438fc86"</string>
+			<string>identifier libgraphite2 and certificate root = H"00ecde76af378ded5c6927e08805ba9c676a1817"</string>
 		</dict>
 		<key>Frameworks/libgtk-3.0.dylib</key>
 		<dict>
 			<key>cdhash</key>
 			<data>
-			aGXG5iOc6jgN+oBxkRKKBGNht6M=
+			h3Fbx8E+uoW1ThHLSzcdCq/SXTI=
 			</data>
 			<key>requirement</key>
-			<string>cdhash H"6865c6e6239cea380dfa807191128a046361b7a3"</string>
+			<string>identifier "libgtk-3" and certificate root = H"00ecde76af378ded5c6927e08805ba9c676a1817"</string>
 		</dict>
 		<key>Frameworks/libharfbuzz.0.dylib</key>
 		<dict>
 			<key>cdhash</key>
 			<data>
-			2uX8wN+V6QXicxDK0HSnZV0En6g=
+			F5Jv4uUlb47L63hIyQCQ7mTnDc8=
 			</data>
 			<key>requirement</key>
-			<string>cdhash H"dae5fcc0df95e905e27310cad074a7655d049fa8"</string>
+			<string>identifier "libharfbuzz.0" and certificate root = H"00ecde76af378ded5c6927e08805ba9c676a1817"</string>
 		</dict>
 		<key>Frameworks/libintl.8.dylib</key>
 		<dict>
 			<key>cdhash</key>
 			<data>
-			oIKrLOMckbf4x12G0A51PF8JKqQ=
+			XLRP/yr6Vqd9pejZg8rdsRstbQo=
 			</data>
 			<key>requirement</key>
-			<string>cdhash H"a082ab2ce31c91b7f8c75d86d00e753c5f092aa4"</string>
+			<string>identifier "libintl.8" and certificate root = H"00ecde76af378ded5c6927e08805ba9c676a1817"</string>
 		</dict>
 		<key>Frameworks/libjpeg.8.dylib</key>
 		<dict>
 			<key>cdhash</key>
 			<data>
-			f2uqGrOcEAWYiDJQZWviTE0nqC0=
+			ksE1E6dE8peI+jrJiUhf5dfnmv0=
 			</data>
 			<key>requirement</key>
-			<string>cdhash H"7f6baa1ab39c100598883250656be24c4d27a82d"</string>
+			<string>identifier "libjpeg.8" and certificate root = H"00ecde76af378ded5c6927e08805ba9c676a1817"</string>
 		</dict>
 		<key>Frameworks/libpango-1.0.0.dylib</key>
 		<dict>
 			<key>cdhash</key>
 			<data>
-			g/a+n7hg8miy7GDFvsYuir7kbcM=
+			NuPkpSkeoScB22ka96l0E8fFFtA=
 			</data>
 			<key>requirement</key>
-			<string>cdhash H"83f6be9fb860f268b2ec60c5bec62e8abee46dc3"</string>
+			<string>identifier "libpango-1" and certificate root = H"00ecde76af378ded5c6927e08805ba9c676a1817"</string>
 		</dict>
 		<key>Frameworks/libpangocairo-1.0.0.dylib</key>
 		<dict>
 			<key>cdhash</key>
 			<data>
-			5Y6OwVxJk3rzC0C3Brnp76jqk9Q=
+			IQnRtiJssj0W1OBBxLRLUHRwpeg=
 			</data>
 			<key>requirement</key>
-			<string>cdhash H"e58e8ec15c49937af30b40b706b9e9efa8ea93d4"</string>
+			<string>identifier "libpangocairo-1" and certificate root = H"00ecde76af378ded5c6927e08805ba9c676a1817"</string>
 		</dict>
 		<key>Frameworks/libpangoft2-1.0.0.dylib</key>
 		<dict>
 			<key>cdhash</key>
 			<data>
-			NZOg30As8uqqhwsfYq0ZvoXTdLk=
+			84HHFWaMO5c3tILhFRKzdf8hL1E=
 			</data>
 			<key>requirement</key>
-			<string>cdhash H"3593a0df402cf2eaaa870b1f62ad19be85d374b9"</string>
+			<string>identifier "libpangoft2-1" and certificate root = H"00ecde76af378ded5c6927e08805ba9c676a1817"</string>
 		</dict>
 		<key>Frameworks/libpcre2-8.0.dylib</key>
 		<dict>
 			<key>cdhash</key>
 			<data>
-			BTW272F/0tkhz5C73zq4WYgtdIM=
+			JUfW2JwXBVbUEw1dgNZ3f2fHWfY=
 			</data>
 			<key>requirement</key>
-			<string>cdhash H"0535b6ef617fd2d921cf90bbdf3ab859882d7483"</string>
+			<string>identifier "libpcre2-8" and certificate root = H"00ecde76af378ded5c6927e08805ba9c676a1817"</string>
 		</dict>
 		<key>Frameworks/libpixman-1.0.dylib</key>
 		<dict>
 			<key>cdhash</key>
 			<data>
-			OQ6t2FG1aBu167pJ9/9RSm48WgI=
+			6XJLt4HPMJzcRtjlyr93G7RVdEs=
 			</data>
 			<key>requirement</key>
-			<string>cdhash H"390eadd851b5681bb5ebba49f7ff514a6e3c5a02"</string>
+			<string>identifier "libpixman-1" and certificate root = H"00ecde76af378ded5c6927e08805ba9c676a1817"</string>
 		</dict>
 		<key>Frameworks/libpng16.16.dylib</key>
 		<dict>
 			<key>cdhash</key>
 			<data>
-			oNYp/zF1IDPGhb+r1g+YZ26s8IU=
+			d42rd6jlm1rJ0QcIi0CddL9OuwA=
 			</data>
 			<key>requirement</key>
-			<string>cdhash H"a0d629ff31752033c685bfabd60f98676eacf085"</string>
+			<string>identifier libpng16 and certificate root = H"00ecde76af378ded5c6927e08805ba9c676a1817"</string>
 		</dict>
 		<key>Frameworks/libthai.0.dylib</key>
 		<dict>
 			<key>cdhash</key>
 			<data>
-			UfhaYguC++ne34ElRsPf8vz7iPo=
+			uGW0PslVhawJIy1GnoaiclIsouw=
 			</data>
 			<key>requirement</key>
-			<string>cdhash H"51f85a620b82fbe9dedf812546c3dff2fcfb88fa"</string>
+			<string>identifier "libthai.0" and certificate root = H"00ecde76af378ded5c6927e08805ba9c676a1817"</string>
 		</dict>
 		<key>Frameworks/libxcb-render.0.dylib</key>
 		<dict>
 			<key>cdhash</key>
 			<data>
-			z6BaY9OncxDYPkAXi8SEfVE6HZs=
+			K5bkV+YrmEyyQtFmOoWxw+HyyIg=
 			</data>
 			<key>requirement</key>
-			<string>cdhash H"cfa05a63d3a77310d83e40178bc4847d513a1d9b"</string>
+			<string>identifier "libxcb-render.0" and certificate root = H"00ecde76af378ded5c6927e08805ba9c676a1817"</string>
 		</dict>
 		<key>Frameworks/libxcb-shm.0.dylib</key>
 		<dict>
 			<key>cdhash</key>
 			<data>
-			A5dli3T5pZ/apvVtsQPRAdMs7nI=
+			KBpPHJ3xM6bvbd4LW7xAIJadtLw=
 			</data>
 			<key>requirement</key>
-			<string>cdhash H"0397658b74f9a59fdaa6f56db103d101d32cee72"</string>
+			<string>identifier "libxcb-shm.0" and certificate root = H"00ecde76af378ded5c6927e08805ba9c676a1817"</string>
 		</dict>
 		<key>Frameworks/libxcb.1.dylib</key>
 		<dict>
 			<key>cdhash</key>
 			<data>
-			4HiFsJCxvP/ki5RUbx2svvNbrJI=
+			lcmEoI+Y55kE4MHbYZYNTRePeW0=
 			</data>
 			<key>requirement</key>
-			<string>cdhash H"e07885b090b1bcffe48b94546f1dacbef35bac92"</string>
+			<string>identifier "libxcb.1" and certificate root = H"00ecde76af378ded5c6927e08805ba9c676a1817"</string>
 		</dict>
 		<key>Resources/pingushot.icns</key>
 		<dict>

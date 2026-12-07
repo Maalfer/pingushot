@@ -1,4 +1,5 @@
 use anyhow::{anyhow, Context, Result};
+#[cfg(all(unix, not(target_os = "macos")))]
 use ashpd::desktop::screenshot::Screenshot;
 use chrono::Local;
 use gdk_pixbuf::Pixbuf;
@@ -6,7 +7,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-#[cfg(not(target_os = "macos"))]
+#[cfg(all(unix, not(target_os = "macos")))]
 async fn request_uri(interactive: bool) -> Result<String> {
     // Usa xdg-desktop-portal (funciona bien en GNOME, KDE Plasma y COSMIC)
     let response = Screenshot::request()
@@ -22,7 +23,7 @@ async fn request_uri(interactive: bool) -> Result<String> {
 }
 
 /// Copia el resultado del portal (file:// o clipboard://) a `dest_path`.
-#[cfg(not(target_os = "macos"))]
+#[cfg(all(unix, not(target_os = "macos")))]
 fn materialize_capture(uri: &str, dest_path: &Path) -> Result<()> {
     if let Some(src_path) = uri_to_path(uri) {
         // El portal devolvió un archivo temporal; lo copiamos a destino.
@@ -62,12 +63,18 @@ pub async fn capture_raw_fullscreen() -> Result<PathBuf> {
         screencapture(&["-x"], &dest_path)?;
         return Ok(dest_path);
     }
-    #[cfg(not(target_os = "macos"))]
+    #[cfg(all(unix, not(target_os = "macos")))]
     {
         let uri = request_uri(false).await?;
         let dest_path = temp_path("raw");
         materialize_capture(&uri, &dest_path)?;
         Ok(dest_path)
+    }
+    #[cfg(windows)]
+    {
+        Err(anyhow!(
+            "La captura de pantalla no está soportada en Windows (solo Linux Wayland y macOS)"
+        ))
     }
 }
 
@@ -124,15 +131,21 @@ pub async fn capture_screenshot(interactive: bool, output_dir: Option<&Path>) ->
         screencapture(args, &dest_path)?;
         return Ok(dest_path);
     }
-    #[cfg(not(target_os = "macos"))]
+    #[cfg(all(unix, not(target_os = "macos")))]
     {
         let uri = request_uri(interactive).await?;
         materialize_capture(&uri, &dest_path)?;
         Ok(dest_path)
     }
+    #[cfg(windows)]
+    {
+        Err(anyhow!(
+            "La captura de pantalla no está soportada en Windows (solo Linux Wayland y macOS)"
+        ))
+    }
 }
 
-#[cfg(not(target_os = "macos"))]
+#[cfg(all(unix, not(target_os = "macos")))]
 fn save_from_clipboard(dest_path: &Path) -> Result<()> {
     // Intento 1: wl-paste (Wayland)
     let wl = Command::new("wl-paste")
@@ -175,7 +188,7 @@ fn save_from_clipboard(dest_path: &Path) -> Result<()> {
     ))
 }
 
-#[cfg(not(target_os = "macos"))]
+#[cfg(all(unix, not(target_os = "macos")))]
 fn uri_to_path(uri: &str) -> Option<PathBuf> {
     let raw = uri.strip_prefix("file://")?;
     // Decodificación mínima de percent-encoding para rutas comunes.
@@ -183,7 +196,7 @@ fn uri_to_path(uri: &str) -> Option<PathBuf> {
     Some(PathBuf::from(decoded))
 }
 
-#[cfg(not(target_os = "macos"))]
+#[cfg(all(unix, not(target_os = "macos")))]
 fn percent_decode(input: &str) -> String {
     let bytes = input.as_bytes();
     let mut out: Vec<u8> = Vec::with_capacity(bytes.len());
@@ -202,7 +215,7 @@ fn percent_decode(input: &str) -> String {
     String::from_utf8_lossy(&out).into_owned()
 }
 
-#[cfg(not(target_os = "macos"))]
+#[cfg(all(unix, not(target_os = "macos")))]
 fn hex_val(b: u8) -> Option<u8> {
     match b {
         b'0'..=b'9' => Some(b - b'0'),
@@ -280,6 +293,7 @@ fn clipboard_pid_file() -> PathBuf {
 /// Solo puede haber un servidor activo: se mata el anterior si existe.
 pub fn spawn_clipboard_server(path: &Path, delete_after_load: bool) {
     // Mata al servidor de portapapeles anterior (si sigue vivo).
+    #[cfg(unix)]
     if let Ok(pid_str) = fs::read_to_string(clipboard_pid_file()) {
         if let Ok(pid) = pid_str.trim().parse::<u32>() {
             unsafe {
@@ -373,7 +387,7 @@ pub fn doctor() {
     println!("Directorio de salida por defecto: {}", out_dir.display());
 }
 
-#[cfg(test)]
+#[cfg(all(test, unix, not(target_os = "macos")))]
 mod tests {
     use super::*;
 

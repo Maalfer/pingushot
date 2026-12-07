@@ -112,23 +112,40 @@ fn run_selector_ui(pixbuf: Pixbuf) -> Result<Option<Pixbuf>> {
     Ok(out)
 }
 
-fn monitor_geoms() -> Vec<Geom> {
-    let mut geoms = Vec::new();
+struct MonitorInfo {
+    geom: Geom,
+    label: String,
+    primary: bool,
+}
+
+fn monitor_infos() -> Vec<MonitorInfo> {
+    let mut infos = Vec::new();
     if let Some(display) = gdk::Display::default() {
         let n = display.n_monitors();
         for i in 0..n {
             if let Some(m) = display.monitor(i) {
                 let g = m.geometry();
-                geoms.push(Geom {
+                let geom = Geom {
                     x: g.x() as f64,
                     y: g.y() as f64,
                     w: g.width() as f64,
                     h: g.height() as f64,
+                };
+                let mut label = format!("{}×{}", geom.w as i32, geom.h as i32);
+                if let Some(model) = m.model().filter(|s| !s.is_empty()) {
+                    label = format!("{model} — {label}");
+                } else if let Some(mfr) = m.manufacturer().filter(|s| !s.is_empty()) {
+                    label = format!("{mfr} — {label}");
+                }
+                infos.push(MonitorInfo {
+                    geom,
+                    label,
+                    primary: m.is_primary(),
                 });
             }
         }
     }
-    geoms
+    infos
 }
 
 fn union_geom(geoms: &[Geom]) -> Geom {
@@ -177,24 +194,22 @@ fn compute_layout(pixbuf: &Pixbuf, geoms: &[Geom]) -> (Geom, (f64, f64)) {
     (best, scale)
 }
 
+/// ¿La geometría del monitor está cubierta por la imagen capturada?
+fn geom_covered(bbox: &Geom, g: &Geom) -> bool {
+    g.x >= bbox.x - 1.0
+        && g.y >= bbox.y - 1.0
+        && g.right() <= bbox.right() + 1.0
+        && g.bottom() <= bbox.bottom() + 1.0
+}
+
 fn build_ui(
     app: &gtk::Application,
     pixbuf: Pixbuf,
     result: Rc<RefCell<Option<Pixbuf>>>,
 ) -> Result<()> {
-    let geoms = monitor_geoms();
+    let infos = monitor_infos();
+    let geoms: Vec<Geom> = infos.iter().map(|i| i.geom).collect();
     let (bbox, scale) = compute_layout(&pixbuf, &geoms);
-
-    let shared = Rc::new(RefCell::new(Shared {
-        pixbuf,
-        bbox,
-        scale,
-        selection: None,
-        dragging: false,
-        start: (0.0, 0.0),
-    }));
-
-    let views: Rc<RefCell<Vec<View>>> = Rc::new(RefCell::new(Vec::new()));
 
     // ¿Estamos en X11 (re-ejecutados o sesión X11)? Entonces una sola ventana
     // grande que cubre todo el escritorio virtual.
@@ -216,7 +231,9 @@ fn build_ui(
 .sel-cancel { background: #e74c3c; color: #ffffff; }\n\
 .sel-cancel:hover { background: #c0392b; }\n\
 .sel-btn:disabled { opacity: 0.45; }\n\
-.sel-area { cursor: crosshair; }";
+.sel-area { cursor: crosshair; }\n\
+.mon-preview { border: 1px solid #888; border-radius: 6px; }\n\
+.dim-label { opacity: 0.65; font-size: 12px; }";
         if provider.load_from_data(css.as_bytes()).is_ok() {
             gtk::StyleContext::add_provider_for_screen(
                 &screen,
@@ -226,10 +243,252 @@ fn build_ui(
         }
     }
 
-    let view_geoms: Vec<Geom> = if backend_x11 || geoms.is_empty() {
-        vec![bbox]
+    // Con varios monitores y backend X11, una única ventana no puede cubrir
+    // todas las salidas de forma fiable: primero se pregunta qué monitor usar
+    // y luego el overlay se limita a ese monitor.
+    if backend_x11 && infos.len() > 1 {
+        let infos_rc = Rc::new(infos);
+        let geoms_c = geoms.clone();
+        let pixbuf_c = pixbuf.clone();
+        let pixbuf_prev = pixbuf.clone();
+        let result_c = result.clone();
+        let app_c = app.clone();
+        let on_pick: Rc<dyn Fn(Option<usize>)> = Rc::new(move |chosen| {
+            match chosen {
+                Some(idx) => create_views(
+                    &app_c,
+                    pixbuf_c.clone(),
+                    bbox,
+                    scale,
+                    &geoms_c,
+                    Some(idx),
+                    true,
+                    result_c.clone(),
+                ),
+                None => app_c.quit(),
+            }
+        });
+        show_monitor_chooser(
+            app,
+            infos_rc,
+            Rc::new(bbox),
+            scale,
+            pixbuf_prev,
+            on_pick,
+        );
     } else {
-        geoms.clone()
+        create_views(app, pixbuf, bbox, scale, &geoms, None, backend_x11, result);
+    }
+
+    Ok(())
+}
+
+/// Recorta del pixbuf de la captura la zona que corresponde a un monitor
+/// y la escala a una miniatura para la vista previa del selector.
+fn monitor_preview(
+    pixbuf: &Pixbuf,
+    bbox: &Geom,
+    scale: (f64, f64),
+    geom: &Geom,
+    max_w: i32,
+) -> Option<Pixbuf> {
+    let pw = pixbuf.width();
+    let ph = pixbuf.height();
+
+    let x = ((geom.x - bbox.x) * scale.0).round() as i32;
+    let y = ((geom.y - bbox.y) * scale.1).round() as i32;
+    let w = (geom.w * scale.0).round() as i32;
+    let h = (geom.h * scale.1).round() as i32;
+
+    let cx = x.clamp(0, pw);
+    let cy = y.clamp(0, ph);
+    let cw = (x + w).clamp(0, pw) - cx;
+    let ch = (y + h).clamp(0, ph) - cy;
+    if cw <= 0 || ch <= 0 {
+        return None;
+    }
+
+    let sub = pixbuf.new_subpixbuf(cx, cy, cw, ch);
+    if sub.width() <= max_w {
+        return Some(sub);
+    }
+    let nh = (sub.height() as f64 * max_w as f64 / sub.width() as f64).round() as i32;
+    Some(
+        sub.scale_simple(max_w, nh, gdk_pixbuf::InterpType::Bilinear)
+            .unwrap_or(sub),
+    )
+}
+
+/// Diálogo para elegir el monitor sobre el que seleccionar la región.
+/// `on_pick` recibe el índice del monitor elegido, o None si se cancela.
+fn show_monitor_chooser(
+    app: &gtk::Application,
+    infos: Rc<Vec<MonitorInfo>>,
+    bbox: Rc<Geom>,
+    scale: (f64, f64),
+    pixbuf: Pixbuf,
+    on_pick: Rc<dyn Fn(Option<usize>)>,
+) {
+    let window = ApplicationWindow::builder()
+        .application(app)
+        .title("Pingushot — Selecciona el monitor")
+        .modal(true)
+        .build();
+    window.set_default_size(680, 0);
+    if let Some(logo) = crate::logo::logo_scaled(48) {
+        window.set_icon(Some(&logo));
+    }
+
+    let vbox = gtk::Box::new(gtk::Orientation::Vertical, 10);
+    vbox.set_margin_top(18);
+    vbox.set_margin_bottom(18);
+    vbox.set_margin_start(20);
+    vbox.set_margin_end(20);
+
+    let title = gtk::Label::new(Some("¿En qué monitor quieres tomar la captura?"));
+    title.set_halign(gtk::Align::Start);
+    vbox.pack_start(&title, false, false, 4);
+
+    let picked = Rc::new(std::cell::Cell::new(false));
+
+    for (i, info) in infos.iter().enumerate() {
+        let covered = geom_covered(&bbox, &info.geom);
+        let mut text = format!("{}  {}", i + 1, info.label);
+        if info.primary {
+            text.push_str("   ·   Principal");
+        }
+        if !covered {
+            text.push_str("   ·   (la captura no cubre este monitor)");
+        }
+        // Botón con vista previa del monitor + etiqueta.
+        let btn = gtk::Button::new();
+        btn.set_halign(gtk::Align::Fill);
+        btn.set_sensitive(covered);
+        let row = gtk::Box::new(gtk::Orientation::Horizontal, 12);
+        row.set_margin_top(6);
+        row.set_margin_bottom(6);
+        row.set_margin_start(6);
+        row.set_margin_end(6);
+
+        if let Some(prev) = monitor_preview(&pixbuf, &bbox, scale, &info.geom, 300) {
+            let img = gtk::Image::from_pixbuf(Some(&prev));
+            img.style_context().add_class("mon-preview");
+            row.pack_start(&img, false, false, 0);
+        }
+
+        let labels = gtk::Box::new(gtk::Orientation::Vertical, 2);
+        labels.set_halign(gtk::Align::Start);
+        labels.set_valign(gtk::Align::Center);
+        let l1 = gtk::Label::new(Some(&text));
+        l1.set_halign(gtk::Align::Start);
+        l1.set_xalign(0.0);
+        labels.pack_start(&l1, false, false, 0);
+        let l2 = gtk::Label::new(Some(&format!(
+            "{}×{} px · pulsa {} para elegirlo",
+            info.geom.w as i32, info.geom.h as i32, i + 1
+        )));
+        l2.set_halign(gtk::Align::Start);
+        l2.set_xalign(0.0);
+        l2.style_context().add_class("dim-label");
+        labels.pack_start(&l2, false, false, 0);
+        row.pack_start(&labels, true, true, 0);
+        btn.add(&row);
+
+        let on_pick_c = on_pick.clone();
+        let picked_c = picked.clone();
+        let win_c = window.clone();
+        btn.connect_clicked(move |_| {
+            if !picked_c.replace(true) {
+                on_pick_c(Some(i));
+                win_c.close();
+            }
+        });
+        vbox.pack_start(&btn, false, false, 2);
+    }
+
+    let cancel = gtk::Button::with_label("Cancelar");
+    cancel.style_context().add_class("sel-cancel");
+    cancel.set_halign(gtk::Align::End);
+    {
+        let on_pick_c = on_pick.clone();
+        let picked_c = picked.clone();
+        let win_c = window.clone();
+        cancel.connect_clicked(move |_| {
+            if !picked_c.replace(true) {
+                on_pick_c(None);
+                win_c.close();
+            }
+        });
+    }
+    vbox.pack_start(&cancel, false, false, 8);
+
+    // Atajos: número de monitor o Esc para cancelar.
+    {
+        let infos_c = infos.clone();
+        let bbox_c = bbox.clone();
+        let on_pick_k = on_pick.clone();
+        let win_k = window.clone();
+        window.add_events(gdk::EventMask::KEY_PRESS_MASK);
+        window.connect_key_press_event(move |_, ev| {
+            if ev.keyval() == gdk::keys::constants::Escape {
+                on_pick_k(None);
+                win_k.close();
+                return glib::Propagation::Stop;
+            }
+            // Teclas 1-9 (incluye teclado numérico) eligen monitor.
+            if let Some(c) = ev.keyval().to_unicode() {
+                if let Some(d) = c.to_digit(10) {
+                    if d >= 1 {
+                        let i = (d - 1) as usize;
+                        if i < infos_c.len() && geom_covered(&bbox_c, &infos_c[i].geom) {
+                            on_pick_k(Some(i));
+                            win_k.close();
+                            return glib::Propagation::Stop;
+                        }
+                    }
+                    return glib::Propagation::Stop;
+                }
+            }
+            glib::Propagation::Proceed
+        });
+    }
+
+    window.add(&vbox);
+    window.show_all();
+}
+
+#[allow(clippy::too_many_arguments)]
+fn create_views(
+    app: &gtk::Application,
+    pixbuf: Pixbuf,
+    bbox: Geom,
+    scale: (f64, f64),
+    geoms: &[Geom],
+    chosen: Option<usize>,
+    backend_x11: bool,
+    result: Rc<RefCell<Option<Pixbuf>>>,
+) {
+    let shared = Rc::new(RefCell::new(Shared {
+        pixbuf,
+        bbox,
+        scale,
+        selection: None,
+        dragging: false,
+        start: (0.0, 0.0),
+    }));
+
+    let views: Rc<RefCell<Vec<View>>> = Rc::new(RefCell::new(Vec::new()));
+
+    // En X11 se limita a una ventana sobre el monitor elegido (o el bbox si no
+    // hubo elección). En Wayland nativo una ventana fullscreen por monitor,
+    // ya que el compositor decide la salida de cada superficie.
+    let view_geoms: Vec<Geom> = if backend_x11 {
+        match chosen {
+            Some(i) => vec![geoms[i]],
+            None => vec![bbox],
+        }
+    } else {
+        geoms.to_vec()
     };
 
     for vg in &view_geoms {
@@ -303,8 +562,6 @@ fn build_ui(
             v.window.fullscreen();
         }
     }
-
-    Ok(())
 }
 
 fn selector_button(label: &str, class: &str, sensitive: bool) -> Button {
@@ -715,5 +972,21 @@ mod tests {
         let c = crop_selection(&st, geom(90.0, 90.0, 50.0, 50.0)).unwrap();
         assert_eq!(c.width(), 10);
         assert_eq!(c.height(), 10);
+    }
+
+    #[test]
+    fn geom_covered_completo() {
+        // Captura que cubre los dos monitores
+        let bbox = geom(0.0, 0.0, 3840.0, 1080.0);
+        assert!(geom_covered(&bbox, &geom(0.0, 0.0, 1920.0, 1080.0)));
+        assert!(geom_covered(&bbox, &geom(1920.0, 0.0, 1920.0, 1080.0)));
+    }
+
+    #[test]
+    fn geom_covered_parcial() {
+        // Captura que solo cubre el monitor principal: el segundo queda fuera
+        let bbox = geom(0.0, 0.0, 1920.0, 1080.0);
+        assert!(geom_covered(&bbox, &geom(0.0, 0.0, 1920.0, 1080.0)));
+        assert!(!geom_covered(&bbox, &geom(1920.0, 0.0, 1920.0, 1080.0)));
     }
 }

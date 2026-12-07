@@ -163,11 +163,17 @@ fn show_about() -> Result<()> {
         let about = gtk::AboutDialog::new();
         about.set_program_name("Pingushot");
         about.set_version(Some(env!("CARGO_PKG_VERSION")));
+        about.set_authors(&["Mario Álvarez"]);
         about.set_comments(Some(
-            "Capturador de pantalla estilo Flameshot para GNOME, COSMIC y KDE Plasma (Wayland).",
+            "Capturador de pantalla estilo Flameshot para GNOME, COSMIC, KDE Plasma (Wayland) y macOS.\n\
+             Captura regiones o pantallas completas, anota con flechas, formas, texto,\n\
+             resaltador y desenfoque, y copia o guarda al instante.\n\n\
+             Desarrollado con Rust y GTK3. Inspirado en Flameshot.",
         ));
-        about.set_website(Some("https://github.com"));
-        if let Some(logo) = crate::logo::logo_scaled(128) {
+        about.set_copyright(Some("© 2026 Mario Álvarez — GPL-3.0-or-later"));
+        about.set_website(Some("https://es.linkedin.com/in/maalfer1"));
+        about.set_website_label(Some("LinkedIn — Mario Álvarez"));
+        if let Some(logo) = crate::logo::logo_scaled(256) {
             about.set_logo(Some(&logo));
         }
         // Al responder (incluido cerrar), salir de la aplicación del diálogo.

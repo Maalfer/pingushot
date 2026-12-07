@@ -4,9 +4,9 @@ version = "0.2.1796640627"
 edition = "2021"
 description = "Capturador de pantalla estilo Flameshot enfocado en Wayland (GNOME, COSMIC, KDE Plasma)"
 license = "GPL-3.0-or-later"
+authors = ["Mario Álvarez"]
 
 [dependencies]
-ashpd = { version = "0.10", features = ["tokio"] }
 tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
 anyhow = "1"
 chrono = { version = "0.4", default-features = false, features = ["clock"] }
@@ -19,3 +19,8 @@ cairo-rs = "0.18"
 glib = "0.18"
 ksni = { version = "0.3.8", features = ["blocking"] }
 libc = "0.2"
+
+# ashpd (xdg-desktop-portal) solo compila en Unix; en macOS se usa
+# `screencapture` y en Windows la captura no está soportada.
+[target.'cfg(all(unix, not(target_os = "macos")))'.dependencies]
+ashpd = { version = "0.10", features = ["tokio"] }

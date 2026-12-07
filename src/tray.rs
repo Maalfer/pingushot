@@ -137,6 +137,7 @@ pub fn run_tray() -> Result<()> {
             }
         });
     }
+    let tray = PingushotTray { tx };
     let _handle = tray
         .disable_dbus_name(rt.block_on(ashpd::is_sandboxed()))
         .spawn()
@@ -251,7 +252,7 @@ async fn portal_atajos(atajos: crate::atajos::Atajos, tx: Sender<TrayAction>) ->
     }
     proxy.bind_shortcuts(&session, &nuevos, None).await?;
 
-    let stream = proxy.receive_activated().await?;
+    let mut stream = proxy.receive_activated().await?;
     while let Some(ev) = stream.next().await {
         let id = ev.shortcut_id().to_string();
         if let Some(accion) = acciones.get(&id) {

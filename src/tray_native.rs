@@ -56,9 +56,9 @@ fn registrar_atajos(
     let mut activos = Vec::new();
     let mut alta = |accel: Option<&String>, es_fullscreen: bool| -> Result<()> {
         let Some(accel) = accel else { return Ok(()) };
-        let hotkey = accel.parse::<HotKey>().map_err(|e| {
-            anyhow::anyhow!("Atajo «{accel}» no válido: {e:?}")
-        })?;
+        let hotkey = accel
+            .parse::<HotKey>()
+            .map_err(|e| anyhow::anyhow!("Atajo «{accel}» no válido: {e:?}"))?;
         manager
             .register(hotkey)
             .with_context(|| format!("No se pudo registrar el atajo {accel}"))?;

@@ -127,7 +127,8 @@ pub fn run_tray() -> Result<()> {
     let atajos_cfg = crate::atajos::cargar();
     if atajos_cfg.region.is_some() || atajos_cfg.fullscreen.is_some() {
         let tx_atajos = tx.clone();
-        let rt_atajos = tokio::runtime::Runtime::new().context("No se pudo crear el runtime async")?;
+        let rt_atajos =
+            tokio::runtime::Runtime::new().context("No se pudo crear el runtime async")?;
         std::thread::spawn(move || {
             if let Err(e) = rt_atajos.block_on(portal_atajos(atajos_cfg, tx_atajos)) {
                 eprintln!(
@@ -217,10 +218,7 @@ fn accel_a_gtk(accel: &str) -> String {
 
 /// Registra los atajos configurados en el portal GlobalShortcuts del
 /// escritorio y reenvía las pulsaciones como acciones de la bandeja.
-async fn portal_atajos(
-    atajos: crate::atajos::Atajos,
-    tx: Sender<TrayAction>,
-) -> Result<()> {
+async fn portal_atajos(atajos: crate::atajos::Atajos, tx: Sender<TrayAction>) -> Result<()> {
     use ashpd::desktop::global_shortcuts::{GlobalShortcuts, NewShortcut};
     use futures_util::StreamExt;
 

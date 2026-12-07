@@ -116,8 +116,18 @@ fn accel_de_evento(key: &gdk::EventKey) -> Option<String> {
     let mods = key.state();
     let name = key.keyval().name()?.to_string();
     const MODIFICADORAS: [&str; 12] = [
-        "Shift_L", "Shift_R", "Alt_L", "Alt_R", "Control_L", "Control_R", "Super_L", "Super_R",
-        "Meta_L", "Meta_R", "Hyper_L", "Hyper_R",
+        "Shift_L",
+        "Shift_R",
+        "Alt_L",
+        "Alt_R",
+        "Control_L",
+        "Control_R",
+        "Super_L",
+        "Super_R",
+        "Meta_L",
+        "Meta_R",
+        "Hyper_L",
+        "Hyper_R",
     ];
     if MODIFICADORAS.contains(&name.as_str()) {
         return None; // aún solo se pulsó un modificador
@@ -233,7 +243,12 @@ pub fn mostrar_dialogo() -> Result<Option<Atajos>> {
         grid.set_column_spacing(14);
         root.add(&grid);
 
-        let fila = |grid: &gtk::Grid, fila_n: i32, _accion: &str, etiqueta: &str, actual: Option<String>| -> gtk::Entry {
+        let fila = |grid: &gtk::Grid,
+                    fila_n: i32,
+                    _accion: &str,
+                    etiqueta: &str,
+                    actual: Option<String>|
+         -> gtk::Entry {
             let lbl = gtk::Label::new(Some(etiqueta));
             lbl.set_halign(Align::Start);
             lbl.set_hexpand(true);
@@ -242,8 +257,13 @@ pub fn mostrar_dialogo() -> Result<Option<Atajos>> {
             grid.attach(&entry, 1, fila_n, 1, 1);
             entry
         };
-        let entry_region =
-            fila(&grid, 0, ACCION_REGION, "Capturar región", actuales.region.clone());
+        let entry_region = fila(
+            &grid,
+            0,
+            ACCION_REGION,
+            "Capturar región",
+            actuales.region.clone(),
+        );
         let entry_full = fila(
             &grid,
             1,
@@ -322,7 +342,8 @@ mod tests {
 
     #[test]
     fn guarda_y_carga_redondo() {
-        let path = std::env::temp_dir().join(format!("pingushot-atajos-test-{}.conf", std::process::id()));
+        let path =
+            std::env::temp_dir().join(format!("pingushot-atajos-test-{}.conf", std::process::id()));
         let original = Atajos {
             region: Some("Ctrl+Alt+P".into()),
             fullscreen: Some("Ctrl+Shift+O".into()),
@@ -332,5 +353,4 @@ mod tests {
         assert_eq!(original, leido);
         std::fs::remove_file(&path).ok();
     }
-
 }

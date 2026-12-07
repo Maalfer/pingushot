@@ -518,8 +518,7 @@ fn build_editor(
     let img_w = ((base.width() as f64) / scale.max(1.0)).round() as i32;
     let img_h = ((base.height() as f64) / scale.max(1.0)).round() as i32;
     let default_w = (img_w + CHROME_WIDTH).clamp(MIN_WIDTH, (scr_w * 3 / 4 - 24).max(MIN_WIDTH));
-    let default_h =
-        (img_h + CHROME_HEIGHT).clamp(MIN_HEIGHT, (scr_h * 3 / 4 - 24).max(MIN_HEIGHT));
+    let default_h = (img_h + CHROME_HEIGHT).clamp(MIN_HEIGHT, (scr_h * 3 / 4 - 24).max(MIN_HEIGHT));
     window.set_default_size(default_w, default_h);
 
     // ── Barra de título: historial a la izquierda, acciones a la derecha ──

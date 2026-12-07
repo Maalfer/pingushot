@@ -1,7 +1,5 @@
 use anyhow::{Context, Result};
-use gdk_pixbuf::prelude::*;
 use gdk_pixbuf::Pixbuf;
-use gtk::prelude::*;
 use ksni::blocking::TrayMethods as _;
 use ksni::menu::{MenuItem, StandardItem};
 use ksni::{Icon, ToolTip, Tray};

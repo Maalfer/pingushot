@@ -11,6 +11,8 @@
 //! usuario elige la región o edita la anotación.
 
 use anyhow::{Context, Result};
+use global_hotkey::hotkey::HotKey;
+use global_hotkey::{GlobalHotKeyEvent, GlobalHotKeyManager};
 use std::process::Command;
 use tray_icon::menu::{Menu, MenuEvent, MenuItem, PredefinedMenuItem};
 use tray_icon::{TrayIconBuilder, TrayIconEvent};
@@ -18,6 +20,7 @@ use tray_icon::{TrayIconBuilder, TrayIconEvent};
 const ID_CAPTURE: &str = "pingushot-capture";
 const ID_FULLSCREEN: &str = "pingushot-fullscreen";
 const ID_FOLDER: &str = "pingushot-folder";
+const ID_ATAJOS: &str = "pingushot-atajos";
 const ID_ABOUT: &str = "pingushot-about";
 const ID_QUIT: &str = "pingushot-quit";
 
@@ -43,14 +46,55 @@ fn ensure_screen_capture_permission() {
 #[cfg(windows)]
 fn ensure_screen_capture_permission() {}
 
+/// Registra en el gestor los atajos configurados. Devuelve la lista de
+/// (hotkey, es_fullscreen) activos. Los atajos anteriores deben
+/// desregistrarse antes de llamar aquí.
+fn registrar_atajos(
+    manager: &GlobalHotKeyManager,
+    atajos: &crate::atajos::Atajos,
+) -> Result<Vec<(HotKey, bool)>> {
+    let mut activos = Vec::new();
+    let mut alta = |accel: Option<&String>, es_fullscreen: bool| -> Result<()> {
+        let Some(accel) = accel else { return Ok(()) };
+        let hotkey = accel.parse::<HotKey>().map_err(|e| {
+            anyhow::anyhow!("Atajo «{accel}» no válido: {e:?}")
+        })?;
+        manager
+            .register(hotkey)
+            .with_context(|| format!("No se pudo registrar el atajo {accel}"))?;
+        activos.push((hotkey, es_fullscreen));
+        Ok(())
+    };
+    alta(atajos.region.as_ref(), false)?;
+    alta(atajos.fullscreen.as_ref(), true)?;
+    Ok(activos)
+}
+
 /// Ejecuta la app residente: crea el icono en la bandeja y atiende los
-/// clics y el menú hasta que el usuario elige "Salir".
+/// clics, el menú y los atajos globales hasta que el usuario elige "Salir".
 ///
 /// Debe llamarse desde el hilo principal: NSStatusItem (macOS) y
 /// Shell_NotifyIcon (Windows) lo exigen.
 pub fn run_tray() -> Result<()> {
     gtk::init().context("No se pudo iniciar GTK")?;
     ensure_screen_capture_permission();
+
+    // Gestor de atajos globales: debe crearse en el hilo principal (macOS)
+    // y en el mismo hilo que el bucle de eventos (Windows).
+    let manager = match GlobalHotKeyManager::new() {
+        Ok(m) => Some(m),
+        Err(e) => {
+            eprintln!("Atajos globales no disponibles: {e}");
+            None
+        }
+    };
+    let mut hotkeys_activos = Vec::new();
+    if let Some(m) = manager.as_ref() {
+        match registrar_atajos(m, &crate::atajos::cargar()) {
+            Ok(list) => hotkeys_activos = list,
+            Err(e) => eprintln!("No se pudieron registrar los atajos: {e}"),
+        }
+    }
 
     let menu = Menu::new();
     menu.append(&MenuItem::with_id(
@@ -69,6 +113,12 @@ pub fn run_tray() -> Result<()> {
     menu.append(&MenuItem::with_id(
         ID_FOLDER,
         "Abrir carpeta de capturas",
+        true,
+        None,
+    ))?;
+    menu.append(&MenuItem::with_id(
+        ID_ATAJOS,
+        "Atajos de teclado…",
         true,
         None,
     ))?;
@@ -95,6 +145,7 @@ pub fn run_tray() -> Result<()> {
 
     let menu_rx = MenuEvent::receiver();
     let click_rx = TrayIconEvent::receiver();
+    let hotkey_rx = GlobalHotKeyEvent::receiver();
 
     loop {
         // Drenar los eventos acumulados mientras el bucle de GTK estaba
@@ -104,6 +155,24 @@ pub fn run_tray() -> Result<()> {
                 ID_CAPTURE => spawn_capture(&[]),
                 ID_FULLSCREEN => spawn_capture(&["--mode", "fullscreen"]),
                 ID_FOLDER => open_folder(),
+                ID_ATAJOS => {
+                    match crate::atajos::mostrar_dialogo() {
+                        Ok(Some(nuevos)) => {
+                            // Re-registrar con los atajos actualizados.
+                            if let Some(m) = manager.as_ref() {
+                                for (hk, _) in hotkeys_activos.drain(..) {
+                                    let _ = m.unregister(hk);
+                                }
+                                match registrar_atajos(m, &nuevos) {
+                                    Ok(list) => hotkeys_activos = list,
+                                    Err(e) => eprintln!("No se pudieron registrar los atajos: {e}"),
+                                }
+                            }
+                        }
+                        Ok(None) => {}
+                        Err(e) => eprintln!("No se pudo abrir la configuración de atajos: {e}"),
+                    }
+                }
                 ID_ABOUT => {
                     if let Err(e) = crate::about::show_about() {
                         eprintln!("No se pudo mostrar Acerca de: {e}");
@@ -113,6 +182,19 @@ pub fn run_tray() -> Result<()> {
                     let _ = quit_tx.send(());
                 }
                 _ => {}
+            }
+        }
+        for ev in hotkey_rx.try_iter() {
+            if ev.state == global_hotkey::HotKeyState::Pressed {
+                for (hk, es_fullscreen) in &hotkeys_activos {
+                    if hk.id() == ev.id {
+                        if *es_fullscreen {
+                            spawn_capture(&["--mode", "fullscreen"]);
+                        } else {
+                            spawn_capture(&[]);
+                        }
+                    }
+                }
             }
         }
         for ev in click_rx.try_iter() {

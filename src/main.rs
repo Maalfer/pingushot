@@ -1,4 +1,5 @@
 mod about;
+mod atajos;
 mod capture;
 mod editor;
 mod flow;
@@ -146,6 +147,10 @@ enum Command {
     /// Muestra el diálogo Acerca de (uso interno para probar el diseño)
     #[command(hide = true)]
     AcercaDe,
+
+    /// Muestra la configuración de atajos (uso interno para probar el diseño)
+    #[command(hide = true)]
+    AtajosDialog,
 }
 
 #[derive(Debug, Clone, ValueEnum)]
@@ -245,6 +250,9 @@ async fn main() -> Result<()> {
         }
         Command::VidaEditor => std::process::exit(editor::test_vida_del_editor()),
         Command::AcercaDe => about::show_about()?,
+        Command::AtajosDialog => {
+            atajos::mostrar_dialogo()?;
+        }
         Command::Tray => unreachable!("el modo bandeja se gestiona antes del match"),
     }
 

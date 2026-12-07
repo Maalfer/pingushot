@@ -107,6 +107,8 @@ pingushot tray            # igual que `pingushot`
 
 Al abrir la app queda residente en la bandeja: **clic izquierdo** en el icono lanza la captura de región al instante y el **clic derecho** abre el menú (captura completa, carpeta de capturas, salir). Cerrar la ventana del editor no cierra la app: sigue en la bandeja hasta que elijas *Salir*.
 
+**Atajos globales de teclado**: menú de la bandeja → *Atajos de teclado…* → pulsa un campo y teclea la combinación (p. ej. `Ctrl+Alt+P`) → *Guardar*. A partir de ese momento el atajo lanza la captura aunque la app no tenga el foco. En macOS y Windows se aplican al instante; en Linux (Wayland) usan el portal GlobalShortcuts del escritorio (GNOME 48+, KDE Plasma 6+, COSMIC) y se aplican al reiniciar la app. La configuración se guarda en `~/.config/pingushot/atajos.conf`.
+
 ## Editor: teclado y accesibilidad
 
 | Tecla | Acción |

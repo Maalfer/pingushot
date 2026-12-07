@@ -26,7 +26,10 @@ libc = "0.2"
 [target.'cfg(all(unix, not(target_os = "macos")))'.dependencies]
 ashpd = { version = "0.10", features = ["tokio"] }
 ksni = { version = "0.3.8", features = ["blocking"] }
+futures-util = "0.3"
 
-# Bandeja nativa sin dependencias del sistema (macOS y Windows).
+# Bandeja nativa sin dependencias del sistema (macOS y Windows) y atajos
+# globales de teclado (Carbon en macOS, RegisterHotKey en Windows).
 [target.'cfg(any(target_os = "macos", target_os = "windows"))'.dependencies]
 tray-icon = { version = "0.28", default-features = false }
+global-hotkey = "0.11"

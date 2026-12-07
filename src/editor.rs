@@ -1185,14 +1185,10 @@ fn surface_to_pixbuf(surface: cairo::ImageSurface) -> Pixbuf {
 // ---------- Iconos de herramientas (dibujados con Cairo) ----------
 
 fn icon_color() -> (f64, f64, f64) {
-    let dark = gtk::Settings::default()
-        .map(|s| s.is_gtk_application_prefer_dark_theme())
-        .unwrap_or(false);
-    if dark {
-        (0.92, 0.92, 0.92)
-    } else {
-        (0.18, 0.18, 0.18)
-    }
+    // Blanco: contrasta bien con las barras de herramientas oscuras
+    // (COSMIC/GNOME en tema oscuro). gtk-application-prefer-dark-theme
+    // no es fiable en todos los compositores.
+    (0.95, 0.95, 0.95)
 }
 
 fn icon_button(tool: Tool) -> Button {

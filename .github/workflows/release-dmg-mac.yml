@@ -15,8 +15,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # macos-14 es Apple Silicon (arm64); macos-13 es Intel (x86_64)
-          - runner: macos-14
+          # macos-latest es Apple Silicon (arm64); macos-13 es Intel (x86_64)
+          - runner: macos-latest
             arch: arm64
             suffix: mac_arm64
           - runner: macos-13

@@ -31,7 +31,7 @@ jobs:
       - name: Prepare package
         run: |
           VERSION="${GITHUB_REF_NAME#v}"
-          if [ -z "$VERSION" ] || [ "$VERSION" = "$GITHUB_REF_NAME" ]; then VERSION="0.2.1"; fi
+          if [ -z "$VERSION" ] || [ "$VERSION" = "$GITHUB_REF_NAME" ]; then VERSION="0.2.2"; fi
           mkdir -p pkg/deb/DEBIAN
           mkdir -p pkg/deb/usr/bin
           mkdir -p pkg/deb/usr/share/applications

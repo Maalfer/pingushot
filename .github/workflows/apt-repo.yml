@@ -31,7 +31,7 @@ jobs:
       - name: Build .deb
         run: |
           VERSION="${GITHUB_REF_NAME#v}"
-          if [ -z "$VERSION" ] || [ "$VERSION" = "$GITHUB_REF_NAME" ]; then VERSION="0.2.1"; fi
+          if [ -z "$VERSION" ] || [ "$VERSION" = "$GITHUB_REF_NAME" ]; then VERSION="0.2.2"; fi
           mkdir -p pkg/deb/DEBIAN pkg/deb/usr/bin pkg/deb/usr/share/applications
           mkdir -p pkg/deb/usr/share/icons/hicolor/256x256/apps pkg/deb/usr/share/doc/pingushot
           cp target/release/pingushot pkg/deb/usr/bin/

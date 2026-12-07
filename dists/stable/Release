@@ -5,20 +5,20 @@ Codename: stable
 Architectures: amd64
 Components: main
 Description: Pingushot APT repository
-Date: Mon, 07 Dec 2026 16:29:40 +0000
+Date: Mon, 07 Dec 2026 16:40:57 +0000
 MD5Sum:
- 396d000be6c5eb11ee3f2089b24a347c              180 Release
- 590e80bd011003a0d52eb31f4841ab6e              603 main/binary-amd64/Packages
- 09fd361f7edf8c5c64e2ffba6e356229              451 main/binary-amd64/Packages.gz
+ 17d897f7e46486ae453436e567454a60              180 Release
+ 9dc1f4cd469151939a98706e1eb1af11              603 main/binary-amd64/Packages
+ 3105d866f0c2d75b2ce6cf1ab1d0f5e5              452 main/binary-amd64/Packages.gz
 SHA1:
- aba789f5c7c14cca0a81351633c5128afa864cde              180 Release
- f20881315e9be0d32bd24aba1781c576b90bd916              603 main/binary-amd64/Packages
- 4cd78a2a75f1924654d1a60d00a2f5698ba0c5c4              451 main/binary-amd64/Packages.gz
+ f69470b7c17371b06d625b329aba7ca6dbd5205c              180 Release
+ f05b32c98053d60bc0d864ddd9981d196d1321da              603 main/binary-amd64/Packages
+ 2e6f092d29ba271a82848ce52fecd72f1a8de3e7              452 main/binary-amd64/Packages.gz
 SHA256:
- 9d74228766a31f1d021a2e89d2e9e22347ef805da25fcbbcc9c57d43b3bef6e0              180 Release
- 73a596864cd811ad5ca514ff63359756c52830b7c9e6c38b375f000569ce9941              603 main/binary-amd64/Packages
- 1de1dc77b99c9360f37574c485650e43e0b9b6ab419e6b9973047498eda64d8a              451 main/binary-amd64/Packages.gz
+ e464f19140c2ec8f9997f20ae0a179a5fd09e1f05aa36ecbc926af45b34c0de2              180 Release
+ 393e0af8495427f430445ce89260d4a4381825f58cbd84033acf43336846d11a              603 main/binary-amd64/Packages
+ db9acbd2ed94fa5975e3fd8cdc2b3678512e21bb891cbf8984686019e81d7147              452 main/binary-amd64/Packages.gz
 SHA512:
- 1505ebb0b0d1a97d0c469d444f3be809f83a2267562afba9c7d02d2697cafb0bb0caa6b962a3006b6edfd43e63254cd41779c7ed94e597c52e024aa802836a0d              180 Release
- 22587bc9d473f3f90fe5664d00aadf29b18aa3c878a5919d80f4c66abc440f4a1b733a9648977416e723acec2a2f912ed1e591f8b0435c1ed7e427835c2b08a8              603 main/binary-amd64/Packages
- 565cacf02854584be907e47d65b136b6b8c7045a12d8877bdbec60a08aec971739662e292979d7f46abb36d07e10e19317e0ccceabd48f0e76a56cc7ceb9dc51              451 main/binary-amd64/Packages.gz
+ 552348ad4037d2b1cd3ead76d7e924f4084e11005f58cb13aea9a49dbcf0d3c3528b20a6fdd687b0c285130a07af0306678cb7cf8d2e04deb0f3c6fe7ba13c19              180 Release
+ 82e18eb8ac2e66765d34dc7c9279f21ebea9d3deb920ad5ce58ec12fbfce3f6d65257e4acdb619f62fc1b1f79a061e30d8b09184c3ac01231486a6e92bde0265              603 main/binary-amd64/Packages
+ 16476234a6e3203c531b32a8fa2359c18bf6154e9d06b6b849cd2cda403401955d4800a429d92ccd5813c8ef0df677aac58da1868f83172a5838f602529444a3              452 main/binary-amd64/Packages.gz

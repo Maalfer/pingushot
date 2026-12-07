@@ -1,0 +1,24 @@
+Origin: Pingushot
+Label: Pingushot
+Suite: stable
+Codename: stable
+Architectures: amd64
+Components: main
+Description: Pingushot APT repository
+Date: Mon, 07 Dec 2026 10:17:20 +0000
+MD5Sum:
+ 665ac579677834abce79fd41847b19c7              180 Release
+ 0a9646f222d4f51716f243b727512a32              585 main/binary-amd64/Packages
+ 791c97823de22ce094a4f20206661961              440 main/binary-amd64/Packages.gz
+SHA1:
+ 385f18f7019c7aeb10c44e6dd2289187e7031be1              180 Release
+ dfd9860bd317e9e032d0db319f30857f77d910dd              585 main/binary-amd64/Packages
+ 0ac4beacada521bdb392dafb926ac102bc8bd4d9              440 main/binary-amd64/Packages.gz
+SHA256:
+ 123e8fffde8d9f59658aaf7dfd6472df6ae890cfea27cce66f3a43ab87e6f13d              180 Release
+ bcf0dd3b666fbef5e1c04200bb38bd59134d223385d835954793a9645c68db2c              585 main/binary-amd64/Packages
+ 1c98cb1afec189a2ce2ee90c1735e9e12b19c3a94faa25eb091ca1d08ba722e1              440 main/binary-amd64/Packages.gz
+SHA512:
+ fd759f5682743b874c4548ba5f82c56e5bf0accb4b06b18c0377401e0b91e54bfdf551e898e73a0abf77c5f9417c54af0fa0d820ddc1c5774e4ec0785023893e              180 Release
+ effc6f7278d43e5f1578e43b2b75dda00f06bf81df7cbf487a402de6c91190685dfaa3d79c20de208b798e5ffc86c332b9871c478ccf92a67e4882a8c8fab1af              585 main/binary-amd64/Packages
+ 82acc1b4324b9eb0793e36312ff123815cf48492c1892016f33c4e708c621387c7861c791542d901997a74fd0579e6c32fc555b409c240d6e26e018871efb5b9              440 main/binary-amd64/Packages.gz

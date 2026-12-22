@@ -1,0 +1,30 @@
+-----BEGIN PGP SIGNED MESSAGE-----
+Hash: SHA512
+
+Architectures: amd64
+Codename: stable
+Components: main
+Date: Tue, 22 Dec 2026 14:45:02 +0000
+Description: Pingushot APT repository
+Label: Pingushot
+Origin: Pingushot
+Suite: stable
+MD5Sum:
+ 3fac83f3fc8f3d996c89e2724a7e0790             1206 main/binary-amd64/Packages
+ ba2e84d6d87621434d2411da26ef29c7              560 main/binary-amd64/Packages.gz
+SHA1:
+ 95c500e1bb26dfdcb67aee38c93dcd3f5cc97dec             1206 main/binary-amd64/Packages
+ 92f387e5f3050e004d91355b8c9f02a031df8d26              560 main/binary-amd64/Packages.gz
+SHA256:
+ 6dcfbf1a02177dba24e1e4aa101536a390bdaf6767da1ffbf18b0c71539c0643             1206 main/binary-amd64/Packages
+ 05c5652a321a66d7d016e9e7e999d24b9ff332b049e7cc3be73196ef0ad507d8              560 main/binary-amd64/Packages.gz
+SHA512:
+ 083bb6c1f9a4a936e7d11760978d9b9f0495d587b4eac725033b019fedf4a6858a97ebd3e34e435b0f6685f893a3552ea34b8324f73eee105d73a0ab19bab7fb             1206 main/binary-amd64/Packages
+ 88e67a4f321af221f9d9e8c6db209d14567bb4a3aa36c955083032db71f61b990be49c759ee1799854763514f1715296ff14c98b51ecb7a02ce179a433370663              560 main/binary-amd64/Packages.gz
+-----BEGIN PGP SIGNATURE-----
+
+iHUEARYKAB0WIQStfivZ+Sw3CVab4iho92bEfoHwngUCayqM7gAKCRBo92bEfoHw
+nm5RAQC8FbX5tKtQVG3lY9d7fDH5UDkZ4hRGAQwOjHFJVcAy9gD/Vzc97e9RKf7L
+POypK+gdxqQnHFzT2JqHiFmGRKsJFwY=
+=+dBZ
+-----END PGP SIGNATURE-----

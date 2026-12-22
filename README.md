@@ -25,22 +25,26 @@ sudo apt install ./pingushot_*_amd64.deb
 
 ### Repositorio APT
 
+El repositorio está firmado con GPG. Importa la clave una vez y añade la fuente:
+
 ```bash
+wget -qO- https://maalfer.github.io/pingushot/pingushot.asc | gpg --dearmor | sudo tee /usr/share/keyrings/pingushot-archive-keyring.gpg > /dev/null
+
 sudo tee /etc/apt/sources.list.d/pingushot.sources <<'EOF' > /dev/null
 Types: deb
 URIs: https://maalfer.github.io/pingushot
 Suites: stable
 Components: main
 Architectures: amd64
-Trusted: yes
+Signed-By: /usr/share/keyrings/pingushot-archive-keyring.gpg
 EOF
 sudo apt update
 sudo apt install pingushot wl-clipboard
 ```
 
-> El formato deb822 (`.sources`) es el que recomienda apt. `Architectures: amd64` evita el aviso «Omitiendo el uso del fichero … binary-i386/Packages» en equipos con multiarch (i386) activado, y `Trusted: yes` evita tener que configurar la clave GPG del repositorio.
+> La huella de la clave de firma es `AD7E2BD9F92C3709569BE22868F766C47E81F09E`. El formato deb822 (`.sources`) es el que recomienda apt, y `Architectures: amd64` evita el aviso «Omitiendo el uso del fichero … binary-i386/Packages» en equipos con multiarch (i386) activado.
 
-> Si ya tenías el repositorio en el formato antiguo, borra el fichero anterior para no duplicar la fuente: `sudo rm /etc/apt/sources.list.d/pingushot.list`
+> Si ya tenías el repositorio configurado con el fichero antiguo `pingushot.list` o con una entrada `Trusted: yes`, borra ese fichero para no duplicar la fuente.
 
 > `wl-clipboard` es la dependencia externa para copiar capturas al portapapeles en Wayland (ver nota de dependencias arriba).
 

@@ -103,6 +103,7 @@ jobs:
             release dists/stable \
             | grep -vE "^ +[0-9a-f]+ +[0-9]+ Release$" > dists/stable/Release
           touch .nojekyll
+          cp ../packaging/apt-key.asc pingushot.asc
 
       - name: Sign repository (optional)
         # Si existen los secrets APT_GPG_PRIVATE_KEY / APT_GPG_PASSPHRASE, se
@@ -125,7 +126,11 @@ jobs:
           fi
           gpg "${SIGN_ARGS[@]}" --clearsign -o InRelease Release
           gpg "${SIGN_ARGS[@]}" --armor --detach-sign --output Release.gpg Release
-          echo "Repositorio firmado: InRelease y Release.gpg generados."
+          # Verifica las firmas con gpgv, usando solo la clave pública del repo.
+          gpg --dearmor -o "$RUNNER_TEMP/pingushot-keyring.gpg" < "$GITHUB_WORKSPACE/packaging/apt-key.asc"
+          gpgv --keyring "$RUNNER_TEMP/pingushot-keyring.gpg" InRelease
+          gpgv --keyring "$RUNNER_TEMP/pingushot-keyring.gpg" Release.gpg Release
+          echo "Repositorio firmado y firmas verificadas: InRelease y Release.gpg generados."
 
       - name: Smoke test
         # Valida de verdad el repositorio recién generado cargándolo con apt

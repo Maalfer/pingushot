@@ -9,18 +9,27 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  group: apt-repo
+  cancel-in-progress: false
+
 jobs:
   apt-repo:
-    runs-on: ubuntu-22.04
+    # ubuntu-24.04: LTS soportado (ubuntu-22.04 está deprecado y se retira en
+    # abril de 2027; ubuntu-latest ya apunta a 26.04).
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
 
       - name: Install dependencies
+        # apt-utils provee apt-ftparchive, necesario para generar el fichero
+        # Release con las sumas de verificación.
         run: |
           sudo apt-get update
           sudo apt-get install -y \
             libgtk-3-dev libcairo2-dev libgdk-pixbuf2.0-dev \
-            pkg-config libdbus-1-dev dpkg-dev gnupg
+            pkg-config libdbus-1-dev dpkg-dev gnupg apt-utils
 
       - name: Install Rust
         uses: dtolnay/rust-toolchain@stable
@@ -54,24 +63,96 @@ jobs:
           EOF
           dpkg-deb --build pkg/deb "pingushot_${VERSION}_amd64.deb"
 
-      - name: Create APT repository structure
+      - name: Recover previous pool
+        # Sin esto cada publicación borra el histórico: solo quedaría la última
+        # versión en pool/ y dpkg-scanpackages --multiversion no tendría nada
+        # que acumular.
         run: |
-          mkdir -p apt-repo/pool/main
+          git fetch --depth 1 origin gh-pages || echo "No se pudo leer gh-pages (¿primera publicación?)"
+          if git cat-file -e origin/gh-pages:pool 2>/dev/null; then
+            mkdir -p apt-repo
+            git archive origin/gh-pages pool | tar -x -C apt-repo
+            echo "Pool previo: $(find apt-repo/pool -name '*.deb' | wc -l) paquetes"
+          else
+            echo "No hay pool previo (primera publicación)."
+          fi
+
+      - name: Create APT repository structure
+        # apt-ftparchive genera el Release completo (cabecera + checksums) en
+        # una sola pasada: sin «|| true» que enmascare fallos y sin incluir el
+        # checksum del propio Release en su interior.
+        run: |
           mkdir -p apt-repo/dists/stable/main/binary-amd64
           cp *.deb apt-repo/pool/main/
           cd apt-repo
           dpkg-scanpackages --multiversion pool /dev/null > dists/stable/main/binary-amd64/Packages
-          gzip -k -f dists/stable/main/binary-amd64/Packages
-          cat > dists/stable/Release <<EOF
-          Origin: Pingushot
-          Label: Pingushot
-          Suite: stable
-          Codename: stable
-          Architectures: amd64
-          Components: main
-          Description: Pingushot APT repository
-          EOF
-          apt-ftparchive release dists/stable >> dists/stable/Release || true
+          gzip -9 -n -k -f dists/stable/main/binary-amd64/Packages
+          # apt-ftparchive genera el Release completo (cabecera + checksums).
+          # Se filtra la línea que apunta al propio Release (autoreferencia
+          # que apt-ftparchive emite y que no sirve para nada). Con pipefail,
+          # un fallo de apt-ftparchive nunca se enmascara.
+          set -o pipefail
+          apt-ftparchive \
+            -o APT::FTPArchive::Release::Origin="Pingushot" \
+            -o APT::FTPArchive::Release::Label="Pingushot" \
+            -o APT::FTPArchive::Release::Suite="stable" \
+            -o APT::FTPArchive::Release::Codename="stable" \
+            -o APT::FTPArchive::Release::Architectures="amd64" \
+            -o APT::FTPArchive::Release::Components="main" \
+            -o APT::FTPArchive::Release::Description="Pingushot APT repository" \
+            release dists/stable \
+            | grep -vE "^ +[0-9a-f]+ +[0-9]+ Release$" > dists/stable/Release
+          touch .nojekyll
+
+      - name: Sign repository (optional)
+        # Si existen los secrets APT_GPG_PRIVATE_KEY / APT_GPG_PASSPHRASE, se
+        # publican InRelease y Release.gpg y los clientes podrán usar Signed-By
+        # en vez de Trusted: yes. Sin secrets, el repo se publica sin firmar y
+        # todo sigue funcionando igual que hasta ahora.
+        env:
+          APT_GPG_PRIVATE_KEY: ${{ secrets.APT_GPG_PRIVATE_KEY }}
+          APT_GPG_PASSPHRASE: ${{ secrets.APT_GPG_PASSPHRASE }}
+        run: |
+          if [ -z "$APT_GPG_PRIVATE_KEY" ]; then
+            echo "Sin clave GPG configurada: se publica sin firmar (Trusted: yes)."
+            exit 0
+          fi
+          echo "$APT_GPG_PRIVATE_KEY" | gpg --batch --import
+          cd apt-repo/dists/stable
+          SIGN_ARGS=(--batch --yes --pinentry-mode loopback)
+          if [ -n "$APT_GPG_PASSPHRASE" ]; then
+            SIGN_ARGS+=(--passphrase "$APT_GPG_PASSPHRASE")
+          fi
+          gpg "${SIGN_ARGS[@]}" --clearsign -o InRelease Release
+          gpg "${SIGN_ARGS[@]}" --armor --detach-sign --output Release.gpg Release
+          echo "Repositorio firmado: InRelease y Release.gpg generados."
+
+      - name: Smoke test
+        # Valida de verdad el repositorio recién generado cargándolo con apt
+        # desde disco (directorios aislados, sin tocar las fuentes del runner)
+        # y descargando el .deb con sus checksums.
+        run: |
+          APTT="$RUNNER_TEMP/aptcheck"
+          mkdir -p "$APTT/lists/partial" "$APTT/cache/archives/partial"
+          echo "deb [trusted=yes arch=amd64] file://$PWD/apt-repo stable main" > "$APTT/sources.list"
+          apt-get update \
+            -o Dir::Etc::SourceList="$APTT/sources.list" \
+            -o Dir::Etc::SourceParts=/dev/null \
+            -o Dir::State::Lists="$APTT/lists" \
+            -o Dir::Cache="$APTT/cache" \
+            -o Debug::NoLocking=1
+          apt-cache show \
+            -o Dir::Etc::SourceList="$APTT/sources.list" \
+            -o Dir::State::Lists="$APTT/lists" \
+            pingushot | grep -q "^Package: pingushot"
+          apt-get download \
+            -o Dir::Etc::SourceList="$APTT/sources.list" \
+            -o Dir::Etc::SourceParts=/dev/null \
+            -o Dir::State::Lists="$APTT/lists" \
+            -o Dir::Cache="$APTT/cache" \
+            -o Debug::NoLocking=1 \
+            pingushot
+          echo "OK: apt carga el índice y descarga el .deb con las sumas correctas."
 
       - name: Deploy APT repo to GitHub Pages
         uses: peaceiris/actions-gh-pages@v4

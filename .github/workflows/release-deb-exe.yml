@@ -11,7 +11,9 @@ permissions:
 
 jobs:
   build-deb:
-    runs-on: ubuntu-22.04
+    # ubuntu-24.04: LTS soportado (ubuntu-22.04 está deprecado y se retira en
+    # abril de 2027).
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
 
